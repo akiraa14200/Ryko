@@ -5,7 +5,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -57,6 +59,7 @@ private data class Destination(
 
 @Composable
 fun RykoApp(
+    onAniListConnect: () -> Unit,
     appearanceSettings: AppearanceSettings,
     onAppearanceSettingsChange: (AppearanceSettings) -> Unit,
 ) {
@@ -129,10 +132,10 @@ fun RykoApp(
             navController = navController,
             startDestination = "home",
             modifier = Modifier.statusBarsPadding().padding(innerPadding).consumeWindowInsets(innerPadding),
-            enterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(260)) { it / 14 } },
-            exitTransition = { fadeOut(tween(160)) + slideOutHorizontally(tween(180)) { -it / 24 } },
-            popEnterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(240)) { -it / 14 } },
-            popExitTransition = { fadeOut(tween(160)) + slideOutHorizontally(tween(180)) { it / 24 } },
+            enterTransition = { fadeIn(tween(220)) },
+            exitTransition = { fadeOut(tween(180)) },
+            popEnterTransition = { fadeIn(tween(220)) },
+            popExitTransition = { fadeOut(tween(180)) },
         ) {
             composable("home") {
                 HomeScreen(
@@ -144,6 +147,10 @@ fun RykoApp(
             }
             composable(
                 route = "browse?focus={focus}&type={type}",
+                enterTransition = { slideInVertically(tween(240)) { -it } + fadeIn(tween(180)) },
+                exitTransition = { slideOutVertically(tween(180)) { -it } + fadeOut(tween(160)) },
+                popEnterTransition = { fadeIn(tween(180)) },
+                popExitTransition = { slideOutVertically(tween(180)) { -it } + fadeOut(tween(160)) },
                 arguments = listOf(
                     navArgument("focus") { type = NavType.BoolType; defaultValue = false },
                     navArgument("type") { type = NavType.StringType; defaultValue = "All" },
@@ -157,6 +164,10 @@ fun RykoApp(
             }
             composable(
                 route = "details/{mediaType}/{mediaId}",
+                enterTransition = { slideInHorizontally(tween(260)) { it / 14 } + fadeIn(tween(220)) },
+                exitTransition = { slideOutHorizontally(tween(180)) { -it / 24 } + fadeOut(tween(160)) },
+                popEnterTransition = { slideInHorizontally(tween(240)) { -it / 14 } + fadeIn(tween(220)) },
+                popExitTransition = { slideOutHorizontally(tween(180)) { it / 24 } + fadeOut(tween(160)) },
                 arguments = listOf(
                     navArgument("mediaType") { type = NavType.StringType },
                     navArgument("mediaId") { type = NavType.StringType },
@@ -172,6 +183,7 @@ fun RykoApp(
                     onCharacterClick = { id -> navController.navigate("character/$id") },
                     mediaId = mediaId.toIntOrNull() ?: -1,
                     onMediaClick = { type, id -> navController.navigate("details/$type/$id") },
+                    onAniListConnect = onAniListConnect,
                 )
             }
             composable(
@@ -191,7 +203,7 @@ fun RykoApp(
             }
             composable("news") { NewsScreen() }
             composable("profile") {
-                ProfileScreen(onSettingsClick = { navController.navigate("settings") })
+                ProfileScreen(onSettingsClick = { navController.navigate("settings") }, onAniListConnect = onAniListConnect, onMediaClick = { type, id -> navController.navigate("details/$type/$id") })
             }
             composable("settings") {
                 SettingsScreen(

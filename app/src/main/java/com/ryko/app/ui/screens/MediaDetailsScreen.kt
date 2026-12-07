@@ -3,6 +3,7 @@ package com.ryko.app.ui.screens
 import android.content.Intent
 import android.net.Uri
 import java.net.URLEncoder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -60,12 +61,22 @@ import androidx.compose.material3.TabRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import coil3.compose.AsyncImage
+import com.ryko.app.ui.components.RykoMediaPoster
 import androidx.compose.ui.layout.ContentScale
 import com.ryko.app.data.anilist.AniListClient
+import com.ryko.app.data.anilist.AniListAccountApi
+import com.ryko.app.data.anilist.AniListTokenStore
+import com.ryko.app.data.anilist.AniListSyncRepository
+import com.ryko.app.data.news.RykoNewsDatabase
+import com.ryko.app.data.news.AniListAccountEntryEntity
+import android.widget.Toast
 import com.ryko.app.data.anilist.AniMedia
+import com.ryko.app.data.anilist.MangaTypeClassifier
+import com.ryko.app.data.anilist.MangaType
+import com.ryko.app.data.anilist.MangaTypeClassification
+import com.ryko.app.data.anilist.MangaClassificationStatus
 import com.ryko.app.data.anilist.AniCharacter
 import com.ryko.app.data.anilist.AniRelation
-import com.ryko.app.data.library.LibraryRepository
 import com.ryko.app.ui.components.RykoConnectedButtonGroup
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -95,9 +106,10 @@ fun MediaDetailsScreen(
     onCharacterClick: (String) -> Unit,
     mediaId: Int,
     onMediaClick: (String, String) -> Unit,
+    onAniListConnect: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val libraryRepository = remember(context) { LibraryRepository(context.applicationContext) }
+    val mangaTypeClassifier = remember(context) { MangaTypeClassifier(context.applicationContext) }
     val libraryScope = rememberCoroutineScope()
     var isSaved by remember { mutableStateOf(false) }
     var isFavourite by remember { mutableStateOf(false) }
@@ -107,13 +119,17 @@ fun MediaDetailsScreen(
     val isAnime = mediaType.equals("anime", ignoreCase = true)
     val typeLabel = if (isAnime) "ANIME" else "MANGA"
     var media by remember { mutableStateOf<AniMedia?>(null) }
+    var mangaTypeClassification by remember { mutableStateOf<MangaTypeClassification?>(null) }
     var characters by remember { mutableStateOf<List<AniCharacter>>(emptyList()) }
     var relations by remember { mutableStateOf<List<AniRelation>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
+    var lastClassificationRefreshKey by remember { mutableIntStateOf(0) }
     var countdownText by remember { mutableStateOf<String?>(null) }
     var synopsisExpanded by remember { mutableStateOf(false) }
+    var libraryBusy by remember { mutableStateOf(false) }
+    var editingLibraryEntry by remember { mutableStateOf<AniListAccountEntryEntity?>(null) }
     LaunchedEffect(media?.airingAt) {
         val airingAt = media?.airingAt ?: return@LaunchedEffect
         while (true) {
@@ -132,29 +148,158 @@ fun MediaDetailsScreen(
         }
     }
     LaunchedEffect(mediaId) {
-        val saved = libraryRepository.getItem(mediaId)
-        isSaved = saved != null
-        isFavourite = saved?.isFavourite == true
-        libraryStatus = saved?.status ?: "Planning"
-    }
-    fun persistLibrary(status: String = libraryStatus, favourite: Boolean = isFavourite) {
-        val current = media ?: return
-        libraryScope.launch { libraryRepository.save(current, status, favourite) }
-    }
-    fun toggleSaved() {
-        if (isSaved) {
-            libraryScope.launch { libraryRepository.remove(mediaId) }
+        val token = AniListTokenStore.read(context)
+        if (!token.isNullOrBlank()) {
+            runCatching {
+                val dao = RykoNewsDatabase.get(context.applicationContext).newsDao()
+                val viewer = AniListAccountApi.viewer(token)
+                var entry = dao.getAniListAccountEntry(mediaId, typeLabel)
+                if (entry == null) {
+                    val remoteId = AniListAccountApi.findListEntryId(token, viewer.id, mediaId)
+                    if (remoteId != null) {
+                        AniListSyncRepository(context).sync(token, viewer.id)
+                        entry = dao.getAniListAccountEntry(mediaId, typeLabel)
+                    }
+                }
+                isSaved = entry != null
+                libraryStatus = entry?.status ?: "PLANNING"
+                isFavourite = AniListAccountApi.isFavourite(token, mediaId)
+            }.onFailure {
+                Toast.makeText(context, it.message ?: "Could not load AniList list state.", Toast.LENGTH_LONG).show()
+            }
+        } else {
             isSaved = false
             isFavourite = false
-        } else {
-            isSaved = true
-            persistLibrary()
+            libraryStatus = "PLANNING"
         }
     }
+    fun toggleSaved() {
+        if (libraryBusy) return
+        libraryScope.launch {
+            val token = AniListTokenStore.read(context)
+            if (token.isNullOrBlank()) {
+                Toast.makeText(context, "Connect your AniList account to use your library.", Toast.LENGTH_LONG).show()
+                onAniListConnect()
+                return@launch
+            }
+            libraryBusy = true
+            runCatching {
+                val repository = AniListSyncRepository(context)
+                if (isSaved) repository.deleteEntry(token, mediaId, typeLabel)
+                else repository.addEntry(token, mediaId)
+            }.onSuccess {
+                isSaved = !isSaved
+                if (!isSaved) libraryStatus = "PLANNING"
+            }.onFailure {
+                Toast.makeText(context, it.message ?: "AniList library update failed.", Toast.LENGTH_LONG).show()
+            }
+            libraryBusy = false
+        }
+    }
+    fun openLibraryEditor() {
+        if (libraryBusy) return
+        libraryScope.launch {
+            val token = AniListTokenStore.read(context)
+            if (token.isNullOrBlank()) {
+                Toast.makeText(context, "Connect your AniList account to use your library.", Toast.LENGTH_LONG).show()
+                onAniListConnect()
+                return@launch
+            }
+            libraryBusy = true
+            runCatching {
+                val dao = RykoNewsDatabase.get(context.applicationContext).newsDao()
+                val existing = dao.getAniListAccountEntry(mediaId, typeLabel)
+                if (existing != null) existing else {
+                    val viewer = AniListAccountApi.viewer(token)
+                    val remoteId = AniListAccountApi.findListEntryId(token, viewer.id, mediaId)
+                    if (remoteId != null) {
+                        AniListSyncRepository(context).sync(token, viewer.id)
+                        dao.getAniListAccountEntry(mediaId, typeLabel)
+                    } else null
+                } ?: AniListAccountEntryEntity(
+                    mediaId = mediaId,
+                    mediaType = typeLabel,
+                    entryId = 0,
+                    title = media?.title?.ifBlank { title } ?: title,
+                    cover = media?.cover.orEmpty(),
+                    status = "PLANNING",
+                    score = 0.0,
+                    progress = 0,
+                    progressVolumes = 0,
+                    repeat = 0,
+                    priority = 0,
+                    notes = "",
+                    isPrivate = false,
+                    hiddenFromStatusLists = false,
+                    customListsJson = "[]",
+                    syncedAt = 0L
+                )
+            }.onSuccess { editingLibraryEntry = it }
+                .onFailure { Toast.makeText(context, it.message ?: "Could not open AniList editor.", Toast.LENGTH_LONG).show() }
+            libraryBusy = false
+        }
+    }
+
     fun toggleFavourite() {
-        isFavourite = !isFavourite
-        if (isFavourite) isSaved = true
-        if (isSaved) persistLibrary(favourite = isFavourite)
+        if (libraryBusy) return
+        libraryScope.launch {
+            val token = AniListTokenStore.read(context)
+            if (token.isNullOrBlank()) {
+                Toast.makeText(context, "Connect your AniList account to manage favourites.", Toast.LENGTH_LONG).show()
+                onAniListConnect()
+                return@launch
+            }
+            libraryBusy = true
+            runCatching { AniListAccountApi.toggleFavourite(token, typeLabel, mediaId) }
+                .onSuccess { isFavourite = it }
+                .onFailure { Toast.makeText(context, it.message ?: "Favourite update failed.", Toast.LENGTH_LONG).show() }
+            libraryBusy = false
+        }
+    }
+    fun updateLibraryStatus(status: String) {
+        if (libraryBusy) return
+        libraryScope.launch {
+            val token = AniListTokenStore.read(context)
+            if (token.isNullOrBlank()) { onAniListConnect(); return@launch }
+            libraryBusy = true
+            runCatching {
+                val dao = RykoNewsDatabase.get(context.applicationContext).newsDao()
+                val entry = dao.getAniListAccountEntry(mediaId, typeLabel)
+                    ?: throw IllegalStateException("Sync your AniList library before editing this entry.")
+                val custom = org.json.JSONArray(entry.customListsJson)
+                AniListSyncRepository(context).saveEntry(
+                    token, entry, status, entry.score, entry.progress, entry.progressVolumes,
+                    entry.repeat, entry.priority, entry.isPrivate, entry.notes,
+                    entry.hiddenFromStatusLists, (0 until custom.length()).map { custom.optString(it) }
+                )
+            }.onSuccess { libraryStatus = status }
+                .onFailure { Toast.makeText(context, it.message ?: "Could not update AniList status.", Toast.LENGTH_LONG).show() }
+            libraryBusy = false
+        }
+    }
+
+    LaunchedEffect(media?.id, refreshKey) {
+        val forceClassificationRefresh = refreshKey != lastClassificationRefreshKey
+        lastClassificationRefreshKey = refreshKey
+        val currentMedia = media
+        if (isAnime || currentMedia == null) {
+            mangaTypeClassification = null
+        } else {
+            mangaTypeClassification = null
+            mangaTypeClassification = try {
+                mangaTypeClassifier.classify(currentMedia, forceRefresh = forceClassificationRefresh)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                MangaTypeClassification(
+                    type = MangaType.UNKNOWN,
+                    confidence = 0f,
+                    source = "Catalogue verification",
+                    evidence = "Type lookup could not be completed",
+                    checkedAt = System.currentTimeMillis()
+                )
+            }
+        }
     }
 
     LaunchedEffect(mediaId, refreshKey) {
@@ -215,7 +360,7 @@ fun MediaDetailsScreen(
                             activeIcon = Icons.Filled.Bookmark,
                             activeTint = MaterialTheme.colorScheme.primary,
                             description = if (isSaved) "Remove from library" else "Save to library",
-                            onClick = { toggleSaved() },
+                            onClick = { if (isSaved) toggleSaved() else openLibraryEditor() },
                         )
                     }
                 }
@@ -231,7 +376,7 @@ fun MediaDetailsScreen(
                         tonalElevation = 4.dp,
                     ) {
                         if (!media?.cover.isNullOrBlank()) {
-                            AsyncImage(media?.cover, media?.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            RykoMediaPoster(media?.cover, media?.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                         } else {
                             Box(contentAlignment = Alignment.Center) {
                                 Text("RYKO", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
@@ -242,15 +387,60 @@ fun MediaDetailsScreen(
                         modifier = Modifier.weight(1f).padding(bottom = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
-                        Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(50)) {
-                            Text(typeLabel, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        if (isAnime) {
+                            Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(50)) {
+                                Text("ANIME", modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            }
+                        } else if (media != null) {
+                            val classification = mangaTypeClassification
+                            val badgeText = when {
+                                classification == null -> "CHECKING TYPE"
+                                classification.status == MangaClassificationStatus.REVIEW -> "TYPE REVIEW"
+                                classification.status == MangaClassificationStatus.UNAVAILABLE -> "TYPE CHECK LATER"
+                                classification.isKnown -> classification.type.name
+                                else -> "MANGA · TYPE UNVERIFIED"
+                            }
+                            Surface(
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text(
+                                    badgeText,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            val classificationText = classification?.let { current ->
+                                when (current.status) {
+                                    MangaClassificationStatus.VERIFIED ->
+                                        "Verified by ${current.source} · ${current.evidence}"
+                                    MangaClassificationStatus.SUPPORTED ->
+                                        "Supported by ${current.source} · ${current.evidence}"
+                                    MangaClassificationStatus.REVIEW ->
+                                        "Catalogue records need review · ${current.evidence}"
+                                    MangaClassificationStatus.UNKNOWN ->
+                                        "No reliable catalogue match · ${current.evidence}"
+                                    MangaClassificationStatus.UNAVAILABLE ->
+                                        "Tenrai temporarily unavailable · ${current.evidence}"
+                                }
+                            } ?: "Checking linked catalogue records…"
+                            Text(
+                                classificationText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.78f),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                         Text(media?.title ?: title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White,
                             maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        Text(media?.format?.takeIf { it.isNotBlank() } ?: "Loading catalogue information…",
-                            style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.88f),
-                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (isAnime) {
+                            Text(media?.format?.takeIf { it.isNotBlank() } ?: "Loading catalogue information…",
+                                style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.88f),
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }
@@ -263,7 +453,7 @@ fun MediaDetailsScreen(
                     MetaPill(if (isAnime) "Episodes ${media?.episodes ?: "—"}" else "Chapters ${media?.chapters ?: "—"}")
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { toggleSaved() }, modifier = Modifier.weight(1f)) {
+                    Button(onClick = { openLibraryEditor() }, enabled = !libraryBusy, modifier = Modifier.weight(1f)) {
                         AnimatedContent(targetState = isSaved, transitionSpec = {
                             fadeIn(tween(180)) togetherWith fadeOut(tween(120))
                         }, label = "library-button-content") { saved ->
@@ -271,7 +461,7 @@ fun MediaDetailsScreen(
                                 Icon(if (saved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                                     contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.size(8.dp))
-                                Text(if (saved) "In Library" else "Add to Library")
+                                Text(if (saved) "Edit Library Entry" else "Add to Library")
                             }
                         }
                     }
@@ -286,14 +476,13 @@ fun MediaDetailsScreen(
             item {
                 Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     TextButton(onClick = { statusMenuExpanded = true }) {
-                        Text("Library status: $libraryStatus")
+                        Text("Library status: " + libraryStatus.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() })
                         Icon(Icons.Filled.Bookmark, contentDescription = null, modifier = Modifier.size(16.dp))
                     }
                     DropdownMenu(expanded = statusMenuExpanded, onDismissRequest = { statusMenuExpanded = false }) {
-                        listOf("Watching", "Completed", "Planning", "Dropped").forEach { status ->
+                        listOf("CURRENT", "COMPLETED", "PLANNING", "PAUSED", "DROPPED", "REPEATING").forEach { status ->
                             DropdownMenuItem(text = { Text(status) }, onClick = {
-                                libraryStatus = status
-                                persistLibrary(status = status)
+                                updateLibraryStatus(status)
                                 statusMenuExpanded = false
                             })
                         }
@@ -415,6 +604,60 @@ fun MediaDetailsScreen(
                 }
             }
         }
+    }
+    editingLibraryEntry?.let { entry ->
+        AniListEntryEditorDialog(
+            entry = entry,
+            onDismiss = { if (!libraryBusy) editingLibraryEntry = null },
+            saving = libraryBusy,
+            maxProgress = (if (entry.mediaType == "ANIME") media?.episodes else media?.chapters)
+                ?.toIntOrNull()?.takeIf { it > 0 } ?: 0,
+            onDelete = {
+                libraryScope.launch {
+                    val token = AniListTokenStore.read(context)
+                    if (token.isNullOrBlank()) {
+                        Toast.makeText(context, "Connect AniList again before deleting.", Toast.LENGTH_LONG).show()
+                    } else {
+                        libraryBusy = true
+                        runCatching {
+                            AniListSyncRepository(context).deleteEntry(token, entry.mediaId, entry.mediaType)
+                        }.onSuccess {
+                            isSaved = false
+                            libraryStatus = "PLANNING"
+                            editingLibraryEntry = null
+                        }.onFailure {
+                            Toast.makeText(context, it.message ?: "Could not delete AniList entry.", Toast.LENGTH_LONG).show()
+                        }
+                        libraryBusy = false
+                    }
+                }
+            },
+            onSave = { values ->
+                libraryScope.launch {
+                    val token = AniListTokenStore.read(context)
+                    if (token.isNullOrBlank()) {
+                        Toast.makeText(context, "Connect AniList again before saving.", Toast.LENGTH_LONG).show()
+                    } else {
+                        libraryBusy = true
+                        runCatching {
+                            AniListSyncRepository(context).saveEntry(
+                                token, entry, values.status, values.score, values.progress,
+                                values.progressVolumes, values.repeat, values.priority,
+                                values.isPrivate, values.notes, values.hiddenFromStatusLists,
+                                values.customLists
+                            )
+                        }.onSuccess {
+                            isSaved = true
+                            libraryStatus = values.status
+                            editingLibraryEntry = null
+                        }.onFailure {
+                            Toast.makeText(context, it.message ?: "Could not save AniList entry.", Toast.LENGTH_LONG).show()
+                        }
+                        libraryBusy = false
+                    }
+                }
+            }
+        )
     }
 }
 

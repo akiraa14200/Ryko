@@ -3,6 +3,16 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.dagger.hilt)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.apollo)
+}
+
+apollo {
+    service("anilist") {
+        packageName.set("com.ryko.app.data.anilist.graphql")
+        schemaFile.set(file("src/main/graphql/schema.graphqls"))
+        plugin("com.apollographql.cache:normalized-cache-apollo-compiler-plugin:1.0.6")
+        pluginArgument("com.apollographql.cache.packageName", "com.ryko.app.data.anilist.graphql")
+    }
 }
 
 android {
@@ -50,7 +60,11 @@ dependencies {
     implementation(libs.androidx.paging.compose)
     implementation(libs.androidx.work.runtime)
     implementation(libs.okhttp)
+    implementation(libs.apollo.runtime)
+    implementation(libs.apollo.cache)
+    implementation(libs.apollo.cache.sqlite)
     implementation(libs.coil.compose)
+    implementation(libs.coil.gif)
     implementation(libs.coil.network.okhttp)
     implementation(libs.rome)
     implementation(libs.rome.modules)

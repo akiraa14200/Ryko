@@ -2,12 +2,17 @@ package com.ryko.app
 
 import android.app.Application
 import android.content.Context
+import android.os.Build
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
+import coil3.gif.AnimatedImageDecoder
+import coil3.gif.GifDecoder
+import coil3.request.crossfade
 import okio.Path.Companion.toPath
 import com.ryko.app.data.anilist.AniListClient
+import com.ryko.app.data.anilist.AniListApolloClient
 import com.ryko.app.data.news.RykoNewsScheduler
 import dagger.hilt.android.HiltAndroidApp
 
@@ -16,12 +21,20 @@ class RykoApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         AniListClient.initialize(this)
+        AniListApolloClient.initialize(this)
         RykoNewsScheduler.schedule(this)
         RykoNewsScheduler.watchConnectivity(this)
     }
 
     override fun newImageLoader(context: Context): ImageLoader =
         ImageLoader.Builder(context)
+            .components {
+                if (Build.VERSION.SDK_INT >= 28) {
+                    add(AnimatedImageDecoder.Factory())
+                } else {
+                    add(GifDecoder.Factory())
+                }
+            }
             .memoryCache {
                 MemoryCache.Builder()
                     .maxSizePercent(context, 0.20)
@@ -33,5 +46,6 @@ class RykoApplication : Application(), SingletonImageLoader.Factory {
                     .maxSizeBytes(256L * 1024L * 1024L)
                     .build()
             }
+            .crossfade(true)
             .build()
 }
