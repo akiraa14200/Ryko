@@ -124,6 +124,7 @@ fun SettingsScreen(
     settings: AppearanceSettings,
     onSettingsChange: (AppearanceSettings) -> Unit,
     onBack: () -> Unit,
+    onExtensionRepositoriesClick: () -> Unit,
 ) {
     val context = LocalContext.current
     val wallpaperColorsSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -167,6 +168,15 @@ fun SettingsScreen(
                 Column {
                     Text("Appearance", style = MaterialTheme.typography.headlineMedium)
                     Text("Make Ryko look the way you like", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            SettingsHeading("Manga engine")
+            SettingsCard {
+                Text("Sources and extensions", style = MaterialTheme.typography.titleMedium)
+                Text("Add and inspect Yokai-compatible extension repositories. APK installation and reader controls will be added in later stages.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick = onExtensionRepositoriesClick, modifier = Modifier.fillMaxWidth()) {
+                    Text("Manage extension repositories")
                 }
             }
 

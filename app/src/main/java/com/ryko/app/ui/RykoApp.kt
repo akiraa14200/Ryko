@@ -49,6 +49,7 @@ import com.ryko.app.ui.screens.ProfileScreen
 import com.ryko.app.ui.screens.LibraryScreen
 import com.ryko.app.ui.screens.VideoScreen
 import com.ryko.app.ui.screens.SettingsScreen
+import com.ryko.app.ui.screens.ExtensionRepositoriesScreen
 import com.ryko.app.ui.theme.AppearanceSettings
 
 private data class Destination(
@@ -66,7 +67,7 @@ fun RykoApp(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
-    val showBottomBar = currentDestination?.route != "settings"
+    val showBottomBar = currentDestination?.route !in setOf("settings", "extension-repositories")
     val destinations = listOf(
         Destination("home", "Home", Icons.Filled.Home),
         Destination("browse", "Browse", Icons.Filled.Explore),
@@ -210,7 +211,11 @@ fun RykoApp(
                     settings = appearanceSettings,
                     onSettingsChange = onAppearanceSettingsChange,
                     onBack = { navController.popBackStack() },
+                    onExtensionRepositoriesClick = { navController.navigate("extension-repositories") },
                 )
+            }
+            composable("extension-repositories") {
+                ExtensionRepositoriesScreen(onBack = { navController.popBackStack() })
             }
         }
     }
