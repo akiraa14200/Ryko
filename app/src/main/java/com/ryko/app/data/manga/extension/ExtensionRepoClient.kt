@@ -18,16 +18,11 @@ class ExtensionRepoClient(
         .build(),
 ) {
     suspend fun fetchDetails(rawBaseUrl: String): RepoDetails = withContext(Dispatchers.IO) {
-        val base = rawBaseUrl.trim().trimEnd('/').toHttpUrlOrNull()
-            ?: throw RepoException("Repository URL is invalid")
-        if (base.scheme != "https" || base.username.isNotEmpty() || base.password.isNotEmpty() ||
-            base.query != null || base.fragment != null
-        ) throw RepoException("Repositories must use a clean HTTPS URL")
-
+        val base = normalizeRepositoryUrl(rawBaseUrl)
         val metadataUrl = base.newBuilder().addPathSegment("repo.json").build()
         val request = Request.Builder().url(metadataUrl).header("Accept", "application/json").build()
         val payload = client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw RepoException("Repository returned HTTP ${response.code}")
+            if (!response.isSuccessful) throw RepoException("Repository metadata returned HTTP ${response.code}")
             val body = response.body ?: throw RepoException("Repository returned an empty response")
             if (body.contentLength() > 64 * 1024) throw RepoException("Repository metadata is too large")
             body.string().also { if (it.length > 64 * 1024) throw RepoException("Repository metadata is too large") }
@@ -42,10 +37,25 @@ class ExtensionRepoClient(
         if (name.isBlank() || website.isBlank() || fingerprint.isBlank()) {
             throw RepoException("Repository metadata is missing its name, website, or signing-key fingerprint")
         }
-        RepoDetails(base.toString().trimEnd('/'), name,
-            meta.optString("shortName").takeIf { it.isNotBlank() && it != "null" },
-            website, fingerprint)
+        RepoDetails(
+            baseUrl = base.toString().trimEnd('/'),
+            name = name,
+            shortName = meta.optString("shortName").takeIf { it.isNotBlank() && it != "null" },
+            website = website,
+            signingKeyFingerprint = fingerprint,
+        )
     }
+
+    private fun normalizeRepositoryUrl(raw: String) =
+        raw.trim().toHttpUrlOrNull()?.let { parsed ->
+            if (parsed.scheme != "https" || parsed.username.isNotEmpty() || parsed.password.isNotEmpty() ||
+                parsed.query != null || parsed.fragment != null
+            ) throw RepoException("Repositories must use a clean HTTPS URL")
+            val last = parsed.pathSegments.lastOrNull().orEmpty()
+            if (last.equals("index.pb", true) || last.equals("index.min.json", true) || last.equals("index.json", true)) {
+                parsed.newBuilder().removePathSegment(parsed.pathSize - 1).build()
+            } else parsed.newBuilder().removePathSegment(parsed.pathSize - 1).addPathSegment(last).build()
+        } ?: throw RepoException("Repository URL is invalid")
 
     data class RepoDetails(
         val baseUrl: String,
