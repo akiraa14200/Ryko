@@ -11,10 +11,22 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface MangaDao {
     @Upsert
-    suspend fun upsertManga(manga: MangaEntity)
+    suspend fun upsertMangaRow(manga: MangaEntity)
 
-    @Upsert
-    suspend fun upsertMangas(manga: List<MangaEntity>)
+    /**
+     * Source identity is (source, URL), not the generated local row ID.
+     * Reuse the existing ID so refreshing a catalogue record cannot duplicate it.
+     */
+    @Transaction
+    suspend fun saveManga(manga: MangaEntity) {
+        val existing = getManga(manga.sourceId, manga.url)
+        upsertMangaRow(manga.copy(id = existing?.id ?: manga.id))
+    }
+
+    @Transaction
+    suspend fun saveMangas(manga: List<MangaEntity>) {
+        manga.forEach { saveManga(it) }
+    }
 
     @Query("SELECT * FROM mangas WHERE _id = :mangaId LIMIT 1")
     suspend fun getManga(mangaId: Long): MangaEntity?
@@ -31,8 +43,55 @@ interface MangaDao {
     @Query("DELETE FROM mangas WHERE _id = :mangaId")
     suspend fun deleteManga(mangaId: Long)
 
-    @Upsert
-    suspend fun upsertChapters(chapters: List<ChapterEntity>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertChapter(chapter: ChapterEntity): Long
+
+    @Query("SELECT * FROM chapters WHERE manga_id = :mangaId AND url = :url LIMIT 1")
+    suspend fun getChapter(mangaId: Long, url: String): ChapterEntity?
+
+    @Query("""
+        UPDATE chapters SET
+            name = :name,
+            scanlator = :scanlator,
+            chapter_number = :chapterNumber,
+            source_order = :sourceOrder,
+            date_upload = :dateUpload,
+            memo = :memo
+        WHERE _id = :chapterId
+    """)
+    suspend fun updateChapterMetadata(
+        chapterId: Long,
+        name: String,
+        scanlator: String?,
+        chapterNumber: Float,
+        sourceOrder: Int,
+        dateUpload: Long,
+        memo: String,
+    )
+
+    /**
+     * Refresh source metadata while retaining the existing read, bookmark and
+     * page-progress columns for chapters that have already been read.
+     */
+    @Transaction
+    suspend fun refreshChapters(chapters: List<ChapterEntity>) {
+        chapters.forEach { incoming ->
+            val existing = getChapter(incoming.mangaId, incoming.url)
+            if (existing == null) {
+                insertChapter(incoming)
+            } else {
+                updateChapterMetadata(
+                    chapterId = existing.id,
+                    name = incoming.name,
+                    scanlator = incoming.scanlator,
+                    chapterNumber = incoming.chapterNumber,
+                    sourceOrder = incoming.sourceOrder,
+                    dateUpload = incoming.dateUpload,
+                    memo = incoming.memo,
+                )
+            }
+        }
+    }
 
     @Query("SELECT * FROM chapters WHERE _id = :chapterId LIMIT 1")
     suspend fun getChapter(chapterId: Long): ChapterEntity?
@@ -54,8 +113,8 @@ interface MangaDao {
     @Query("DELETE FROM chapters WHERE manga_id = :mangaId")
     suspend fun deleteChaptersForManga(mangaId: Long)
 
-    @Upsert
-    suspend fun upsertHistory(history: MangaHistoryEntity)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveHistory(history: MangaHistoryEntity)
 
     @Query("SELECT * FROM history WHERE history_chapter_id = :chapterId LIMIT 1")
     suspend fun getHistory(chapterId: Long): MangaHistoryEntity?
@@ -81,8 +140,8 @@ interface MangaDao {
     @Query("SELECT categories.* FROM categories INNER JOIN mangas_categories ON categories._id = mangas_categories.category_id WHERE mangas_categories.manga_id = :mangaId ORDER BY categories.sort ASC")
     fun observeCategoriesForManga(mangaId: Long): Flow<List<MangaCategoryEntity>>
 
-    @Upsert
-    suspend fun upsertExtensionRepo(repo: ExtensionRepoEntity)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveExtensionRepo(repo: ExtensionRepoEntity)
 
     @Query("SELECT * FROM extension_repos ORDER BY name COLLATE NOCASE")
     fun observeExtensionRepos(): Flow<List<ExtensionRepoEntity>>
