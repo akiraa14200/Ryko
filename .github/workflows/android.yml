@@ -2,9 +2,9 @@ name: Android CI
 
 on:
   push:
-    branches: [main, ryko]
+    branches: [main, ryko, "feature/**"]
   pull_request:
-    branches: [main, ryko]
+    branches: [main, ryko, "feature/**"]
 
 jobs:
   debug-build:
