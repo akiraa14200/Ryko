@@ -12,7 +12,7 @@ internal object YokaiSourceApiCompatibility {
     const val MIN_SUPPORTED_API_MINOR = 3
     const val MAX_SUPPORTED_API_MINOR = 6
 
-    private val apiVersionPattern = Regex("""^(\\d+)\\.(\\d+)(?:\\.\\d+)?$""")
+    private val apiVersionPattern = Regex("""^(\d+)\.(\d+)(?:\.\d+)?$""")
 
     fun supports(extensionLib: String?): Boolean {
         val value = extensionLib?.trim().orEmpty()
