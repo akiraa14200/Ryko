@@ -133,7 +133,7 @@ class ExtensionSourceAdapter(
         val repositoryId = source.repositoryId
             ?: throw IllegalStateException("This source is not linked to a trusted repository.")
         val repository = dao.getExtensionRepository(repositoryId)
-        val key = ExtensionSourceEligibility.requireUsable(
+        ExtensionSourceEligibility.requireUsable(
             source = source,
             repository = repository,
             catalogueEntry = dao.getExtensionCatalogEntry(repositoryId, source.packageName)
