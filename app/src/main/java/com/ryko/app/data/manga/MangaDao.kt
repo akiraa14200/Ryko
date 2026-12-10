@@ -201,6 +201,9 @@ interface MangaDao {
     @Query("UPDATE manga_sources SET isInstalled = :installed WHERE packageName = :packageName")
     suspend fun setPackageInstalled(packageName: String, installed: Boolean)
 
+    @Query("UPDATE manga_sources SET isInstalled = :installed WHERE id = :sourceId")
+    suspend fun setSourceInstalled(sourceId: String, installed: Boolean)
+
     @Upsert
     suspend fun upsertAniListMapping(mapping: AniListMangaSourceMappingEntity)
 
