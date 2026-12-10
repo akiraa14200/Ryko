@@ -130,6 +130,9 @@ class ExtensionSourceAdapter(
     private suspend fun requireUsableSource(sourceId: String): MangaSourceEntity {
         val source = dao.getSource(sourceId)
             ?: throw IllegalStateException("This manga source is no longer available.")
+        require(source.isInstalled) {
+            "Install and verify this extension before using its sources."
+        }
         require(source.isEnabled && !source.isNsfw) {
             "This source is disabled or is not allowed in this safe-content build."
         }
