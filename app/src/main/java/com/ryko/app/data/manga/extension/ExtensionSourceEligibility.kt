@@ -23,7 +23,13 @@ internal object ExtensionSourceEligibility {
 
         val key = ExtensionSourceKey.parse(source.id)
             ?: throw IllegalStateException("The source identifier is invalid.")
-        require(key.packageName == source.packageName && key.sourceId.toString() == source.sourceKey) {
+        require(
+            YokaiSourceApiCompatibility.matchesSourceIdentity(
+                sourceId = source.id,
+                packageName = source.packageName,
+                sourceKey = source.sourceKey,
+            )
+        ) {
             "The source identifier does not match its stored extension identity."
         }
 
@@ -49,7 +55,7 @@ internal object ExtensionSourceEligibility {
         require(catalogueEntry.explicitlySafe) {
             "This extension is not explicitly marked SAFE in the trusted repository catalogue."
         }
-        require(catalogueEntry.extensionLib.isSupportedYokaiApi()) {
+        require(YokaiSourceApiCompatibility.supports(catalogueEntry.extensionLib)) {
             "This extension uses an unsupported Yōkai source API version."
         }
         return key

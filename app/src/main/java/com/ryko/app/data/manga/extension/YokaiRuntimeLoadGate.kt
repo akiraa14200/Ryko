@@ -30,8 +30,12 @@ class YokaiRuntimeLoadGate(
 
         val key = ExtensionSourceKey.parse(source.id)
             ?: throw SecurityException("The source identifier is invalid.")
-        require(key.packageName == source.packageName &&
-            key.sourceId.toString() == source.sourceKey
+        require(
+            YokaiSourceApiCompatibility.matchesSourceIdentity(
+                sourceId = source.id,
+                packageName = source.packageName,
+                sourceKey = source.sourceKey,
+            )
         ) { "The source identifier does not match its stored extension identity." }
 
         val repositoryId = source.repositoryId
@@ -53,7 +57,7 @@ class YokaiRuntimeLoadGate(
         require(entry.explicitlySafe) {
             "Only extensions explicitly marked SAFE can be loaded."
         }
-        require(entry.extensionLib.isSupportedYokaiApi()) {
+        require(YokaiSourceApiCompatibility.supports(entry.extensionLib)) {
             "This extension uses an unsupported Yōkai API version."
         }
 

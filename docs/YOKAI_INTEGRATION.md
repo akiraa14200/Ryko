@@ -50,3 +50,14 @@ This proves the pinned upstream application module and its dependency graph can 
 ### Consequence for the integration path
 
 The next viable step is a purpose-built Android library/runtime boundary extracted from the upstream extension-loading path, with explicit dependencies and adapters for trust, preferences, and source lifecycle. Keep the upstream application module as a CI reference/build target only. Do not copy the loader alone, weaken signature/SAFE checks, or mark an extension source active until a real source instance has loaded successfully.
+
+
+## Shared source API compatibility gate
+
+The integration branch now uses one compatibility helper for both extension loading and
+source operations. It pins the upstream revision, accepts only API versions 1.3–1.6, and
+requires the package-qualified numeric source identity to match the persisted catalogue
+fields. This prevents the pre-load and post-load gates from drifting to different rules.
+
+This is still a policy/compatibility layer, not a concrete extension class loader or a
+claim that Yōkai sources are currently executable inside Ryko.

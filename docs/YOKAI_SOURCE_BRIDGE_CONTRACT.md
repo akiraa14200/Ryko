@@ -65,3 +65,19 @@ Prefer the suspend API. Do not build new integration on the deprecated RxJava me
 - The adapter contract currently has no concrete Yōkai runtime implementation.
 - CI run #615 compiled the pinned upstream `:source:api` target in Yōkai's own Gradle build.
 - That CI run did not prove that Ryko can load an extension APK or call a source.
+
+
+## Pinned source API compatibility contract
+
+The pinned source API revision is `46640b0967116ab5359e0f5d5803163e76fbed48`.
+Ryko currently accepts extension API versions `1.3` through `1.6` (inclusive), matching
+the upstream loader's reviewed compatibility range. The check is centralized in
+`YokaiSourceApiCompatibility` and is shared by both the pre-load gate and the per-operation
+eligibility gate, so the two paths cannot silently drift apart.
+
+The canonical source identity is validated as the tuple
+`(packageName, numeric Source.id)`, encoded in Ryko as
+`packageName:sourceId`. Display names and language strings are never identities.
+
+This contract does not itself load extension classes. The compatible upstream API classpath
+and concrete class loader remain separate required milestones.
