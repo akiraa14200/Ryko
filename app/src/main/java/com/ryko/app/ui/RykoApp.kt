@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Newspaper
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -57,6 +58,7 @@ import com.ryko.app.ui.screens.LibraryScreen
 import com.ryko.app.ui.screens.SettingsScreen
 import com.ryko.app.ui.screens.MangaExtensionsScreen
 import com.ryko.app.ui.screens.MangaReadEntryScreen
+import com.ryko.app.ui.screens.ReaderHomeScreen
 import com.ryko.app.ui.screens.VideoPlayerScreen
 import com.ryko.app.ui.theme.AppearanceSettings
 import androidx.compose.foundation.layout.Column
@@ -111,6 +113,7 @@ fun RykoApp(
         Destination("home", "Home", Icons.Filled.Home),
         Destination("feed", "Feed", Icons.Filled.Explore),
         Destination("library", "Library", Icons.Filled.Bookmarks),
+        Destination("reader", "Reader", Icons.Filled.MenuBook),
         Destination("news", "News", Icons.Filled.Newspaper),
         Destination("profile", "Profile", Icons.Filled.Person),
     )
@@ -258,6 +261,11 @@ fun RykoApp(
             }
             composable("library") {
                 LibraryScreen(onMediaClick = { type, id -> navController.navigate("details/$type/$id") })
+            }
+            composable("reader") {
+                ReaderHomeScreen(
+                    onManageExtensions = { navController.navigate("manga/extensions") },
+                )
             }
             composable("feed") {
                 RykoSocialPreviewScreen(
