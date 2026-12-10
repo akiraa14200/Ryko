@@ -86,7 +86,7 @@ class YokaiRuntimeLoadGate(
     }
 
     private fun String.isSupportedYokaiApi(): Boolean {
-        val match = Regex("""^(\\d+)\\.(\\d+)(?:\\.\\d+)?$""").matchEntire(trim()
+        val match = Regex("""^([0-9]+)\.([0-9]+)(?:\.[0-9]+)?$""").matchEntire(trim()
         ) ?: return false
         val major = match.groupValues[1].toIntOrNull() ?: return false
         val minor = match.groupValues[2].toIntOrNull() ?: return false
