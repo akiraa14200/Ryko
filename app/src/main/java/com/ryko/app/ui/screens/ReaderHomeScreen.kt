@@ -24,7 +24,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -58,8 +57,6 @@ fun ReaderHomeScreen(
     var installed by remember { mutableStateOf<List<InstalledMangaExtension>>(emptyList()) }
     var scanning by remember { mutableStateOf(true) }
     var selectedSection by remember { mutableStateOf("Library") }
-    var libraryQuery by remember { mutableStateOf("") }
-    var favouritesOnly by remember { mutableStateOf(false) }
 
     LaunchedEffect(registry) {
         scanning = true
@@ -149,41 +146,6 @@ fun ReaderHomeScreen(
                     Text("${library.size}", style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                OutlinedTextField(
-                    value = libraryQuery,
-                    onValueChange = { libraryQuery = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    leadingIcon = { androidx.compose.material3.Icon(Icons.Filled.Search, contentDescription = null) },
-                    placeholder = { Text("Search your library") },
-                    shape = RoundedCornerShape(18.dp),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(false to "All", true to "Favourites").forEach { (favourite, label) ->
-                        val selected = favouritesOnly == favourite
-                        Surface(
-                            onClick = { favouritesOnly = favourite },
-                            shape = RoundedCornerShape(20.dp),
-                            color = if (selected) MaterialTheme.colorScheme.secondaryContainer
-                                else MaterialTheme.colorScheme.surfaceContainerLow,
-                        ) {
-                            Text(
-                                label,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-                                    else MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
-                }
-                val visibleLibrary = library.filter { manga ->
-                    (!favouritesOnly || manga.isFavourite) &&
-                        (libraryQuery.isBlank() ||
-                            manga.title.contains(libraryQuery.trim(), ignoreCase = true) ||
-                            manga.author.orEmpty().contains(libraryQuery.trim(), ignoreCase = true) ||
-                            manga.genres.contains(libraryQuery.trim(), ignoreCase = true))
-                }
                 if (library.isEmpty()) {
                     EmptyReaderCard(
                         icon = Icons.Filled.Bookmarks,
@@ -192,45 +154,22 @@ fun ReaderHomeScreen(
                         action = "Manage sources",
                         onAction = onManageExtensions,
                     )
-                } else if (visibleLibrary.isEmpty()) {
-                    EmptyReaderCard(
-                        icon = Icons.Filled.Search,
-                        title = "No matching manga",
-                        description = "Try another title, author or genre, or switch back to All.",
-                        action = "Show all manga",
-                        onAction = {
-                            libraryQuery = ""
-                            favouritesOnly = false
-                        },
-                    )
                 } else {
-                    visibleLibrary.forEach { manga ->
+                    library.forEach { manga ->
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(18.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                         ) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(manga.title, modifier = Modifier.weight(1f),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    if (manga.isFavourite) {
-                                        Text("FAVOURITE", style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary)
-                                    }
-                                }
+                                Text(manga.title, style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(
                                     listOfNotNull(manga.author, manga.status.takeIf { it != "UNKNOWN" }).joinToString(" · ")
                                         .ifBlank { "Saved manga" },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                if (manga.genres.isNotBlank()) {
-                                    Text(manga.genres, style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis)
-                                }
                             }
                         }
                     }
