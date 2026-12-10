@@ -145,8 +145,16 @@ class ExtensionSourceAdapter(
             ?: throw IllegalStateException("This source is not linked to a trusted repository.")
         val repository = dao.getExtensionRepository(repositoryId)
             ?: throw IllegalStateException("The source repository is no longer available.")
-        require(repository.enabled && repository.isTrusted) {
-            "Enable and trust this source repository before using it."
+        require(repository.enabled && repository.isTrusted &&
+            repository.pendingSigningKeyFingerprint == null &&
+            !repository.signingKeyFingerprint.isNullOrBlank()
+        ) {
+            "Enable and trust this source repository's current signing key before using it."
+        }
+        val catalogueEntry = dao.getExtensionCatalogEntry(repositoryId, key.packageName)
+            ?: throw IllegalStateException("This extension is no longer present in the trusted repository catalogue.")
+        require(catalogueEntry.explicitlySafe) {
+            "This extension is not explicitly marked SAFE in the trusted repository catalogue."
         }
         return source
     }
