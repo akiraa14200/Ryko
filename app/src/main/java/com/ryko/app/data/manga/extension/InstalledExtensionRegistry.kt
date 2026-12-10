@@ -82,7 +82,7 @@ class InstalledExtensionRegistry(
                     "Unsupported extension API"
                 !installed.hasSourceClass -> "Missing source metadata"
                 trustedEntry == null -> "Not matched to a trusted SAFE repository"
-                else -> "Verified SAFE extension"
+                else -> "Verified SAFE archive; runtime not loaded"
             }
             InstalledMangaExtension(
                 packageName = packageName,
@@ -99,9 +99,10 @@ class InstalledExtensionRegistry(
             )
         }.sortedWith(compareBy<InstalledMangaExtension> { !it.verifiedSafe }.thenBy { it.name.lowercase() })
 
-        val verifiedPackages = discovered.filter { it.verifiedSafe }.map { it.packageName }.toSet()
+        // Metadata/signature verification is not proof that Yōkai successfully loaded
+        // the source classes. Keep source operations disabled until the real runtime
+        // reports a successful load and its trust checks have completed.
         dao.clearInstalledSourceFlags()
-        verifiedPackages.forEach { dao.setPackageInstalled(it, true) }
         return discovered
     }
 
