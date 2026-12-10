@@ -59,14 +59,12 @@ class YokaiRuntimeCoordinator(
                 "The runtime reported source IDs that are not in the trusted SAFE catalogue."
             }
 
-            // Clear stale flags first, then mark only source instances confirmed by runtime.
-            dao.setPackageInstalled(candidate.packageName, false)
-            dao.getSourcesForRepository(repositoryId)
-                .filter { it.packageName == candidate.packageName }
-                .forEach { row ->
-                    val id = row.sourceKey.toLongOrNull()
-                    dao.setSourceInstalled(row.id, id != null && id in report.loadedSourceIds)
-                }
+            // Update every source for this package in one SQL statement so a partial
+            // database write cannot leave only some of the loaded sources marked usable.
+            dao.setLoadedPackageSources(
+                packageName = candidate.packageName,
+                loadedSourceIds = report.loadedSourceIds.map(Long::toString)
+            )
             return report
         } catch (error: Exception) {
             // A partial or mismatched load must not leave the database claiming it is usable.
