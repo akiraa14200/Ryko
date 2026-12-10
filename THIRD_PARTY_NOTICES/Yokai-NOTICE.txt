@@ -1,0 +1,7 @@
+Yōkai
+Upstream: https://github.com/null2264/yokai
+Pinned revision: 46640b0967116ab5359e0f5d5803163e76fbed48
+License: Apache License 2.0
+Copyright: Copyright © 2015 Javier Tomás; Copyright © 2024 null2264
+Ryko integration status: source is vendored as a pinned Git submodule; no upstream application code has yet been compiled into the Ryko APK.
+The upstream LICENSE file is available at vendor/Yokai/LICENSE after recursive submodule checkout.
