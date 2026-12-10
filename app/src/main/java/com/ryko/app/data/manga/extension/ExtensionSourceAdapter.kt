@@ -130,32 +130,14 @@ class ExtensionSourceAdapter(
     private suspend fun requireUsableSource(sourceId: String): MangaSourceEntity {
         val source = dao.getSource(sourceId)
             ?: throw IllegalStateException("This manga source is no longer available.")
-        require(source.isInstalled) {
-            "Install and verify this extension before using its sources."
-        }
-        require(source.isEnabled && !source.isNsfw) {
-            "This source is disabled or is not allowed in this safe-content build."
-        }
-        val key = ExtensionSourceKey.parse(source.id)
-            ?: throw IllegalStateException("The source identifier is invalid.")
-        require(key.packageName == source.packageName && key.sourceId.toString() == source.sourceKey) {
-            "The source identifier does not match its stored extension identity."
-        }
         val repositoryId = source.repositoryId
             ?: throw IllegalStateException("This source is not linked to a trusted repository.")
         val repository = dao.getExtensionRepository(repositoryId)
-            ?: throw IllegalStateException("The source repository is no longer available.")
-        require(repository.enabled && repository.isTrusted &&
-            repository.pendingSigningKeyFingerprint == null &&
-            !repository.signingKeyFingerprint.isNullOrBlank()
-        ) {
-            "Enable and trust this source repository's current signing key before using it."
-        }
-        val catalogueEntry = dao.getExtensionCatalogEntry(repositoryId, key.packageName)
-            ?: throw IllegalStateException("This extension is no longer present in the trusted repository catalogue.")
-        require(catalogueEntry.explicitlySafe) {
-            "This extension is not explicitly marked SAFE in the trusted repository catalogue."
-        }
+        val key = ExtensionSourceEligibility.requireUsable(
+            source = source,
+            repository = repository,
+            catalogueEntry = dao.getExtensionCatalogEntry(repositoryId, source.packageName)
+        )
         return source
     }
 
