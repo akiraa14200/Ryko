@@ -109,15 +109,33 @@ fun ReaderHomeScreen(
                         }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Yōkai-compatible reader", style = MaterialTheme.typography.titleLarge,
+                        Text("Original Yōkai reader", style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onPrimaryContainer)
                         Text(
-                            "Ryko's in-app manga reading workspace",
+                            "Open the actual Yōkai app with its original library, extension manager, global search, settings and reader.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                     }
                 }
+            }
+
+            Button(
+                onClick = {
+                    val launchIntent = context.packageManager.getLaunchIntentForPackage(YOKAI_DEBUG_PACKAGE)
+                    if (launchIntent != null) {
+                        context.startActivity(launchIntent)
+                    } else {
+                        Toast.makeText(
+                            context,
+                            "Install the Yōkai companion APK from the GitHub Actions artifact first.",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Open original Yōkai app")
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -254,3 +272,6 @@ private fun EmptyReaderCard(
         }
     }
 }
+
+
+private const val YOKAI_DEBUG_PACKAGE = "eu.kanade.tachiyomi.debugYokai"
