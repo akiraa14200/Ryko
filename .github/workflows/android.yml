@@ -38,3 +38,25 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+  yokai-source-baseline:
+    name: Yōkai source-module baseline
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout pinned Yōkai submodule
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Set up Android SDK
+        run: |
+          "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Compile pinned Yōkai source API
+        working-directory: vendor/Yokai
+        run: ./gradlew :source:api:compileDebugKotlinAndroid
