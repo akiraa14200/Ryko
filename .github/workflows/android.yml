@@ -60,3 +60,6 @@ jobs:
       - name: Compile pinned Yōkai source API
         working-directory: vendor/Yokai
         run: ./gradlew :source:api:compileDebugKotlinAndroid
+      - name: Compile pinned Yōkai app module without packaging it
+        working-directory: vendor/Yokai
+        run: ./gradlew :app:compileDevDebugKotlin
