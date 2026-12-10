@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.pm.PackageInfoCompat
 import com.ryko.app.data.manga.MangaDao
+import java.io.File
 import java.security.MessageDigest
 
 data class InstalledMangaExtension(
@@ -23,8 +24,9 @@ data class InstalledMangaExtension(
 )
 
 /**
- * Reconciles Android's installed-package inventory with Ryko's explicitly SAFE,
- * trusted repository catalogue. It never loads or executes extension code.
+ * Reconciles Android-installed packages and Yōkai private .ext archives with Ryko's
+ * explicitly SAFE, trusted repository catalogue. It reads APK metadata only; it never
+ * loads classes or executes extension code.
  */
 class InstalledExtensionRegistry(
     context: Context,
@@ -41,31 +43,49 @@ class InstalledExtensionRegistry(
             .filter { it.explicitlySafe && it.repositoryId in repositories }
             .groupBy { it.packageName }
 
-        val packages = queryInstalledPackages().mapNotNull(::readExtensionPackage)
-        val discovered = packages.map { installed ->
-            val trustedEntry = if (!installed.isNsfw && installed.hasSourceClass && installed.extensionLib != null) {
-                catalogue[installed.packageName]?.firstOrNull { entry ->
-                    val repository = repositories[entry.repositoryId] ?: return@firstOrNull false
-                    val expected = normalizeFingerprint(repository.signingKeyFingerprint)
-                    expected != null && installed.signingFingerprints.contains(expected) &&
-                        entry.extensionLib == installed.extensionLib
-                }
-            } else null
+        // Private Yōkai archives are not Android-installed packages. Include both
+        // inventories and choose a candidate only when its signer matches a trusted
+        // SAFE catalogue entry; an untrusted shared package must not mask a verified
+        // private archive with the same package name (or vice versa).
+        val candidates = (
+            queryInstalledPackages() + queryPrivateExtensionArchives()
+        ).mapNotNull(::readExtensionPackage).groupBy { it.packageName }
 
+        val discovered = candidates.map { (packageName, packageCandidates) ->
+            val matched = packageCandidates
+                .sortedByDescending { it.versionCode }
+                .firstNotNullOfOrNull { installed ->
+                    if (installed.isNsfw || !installed.hasSourceClass || installed.extensionLib == null) {
+                        return@firstNotNullOfOrNull null
+                    }
+                    val entry = catalogue[packageName]?.firstOrNull { candidate ->
+                        val repository = repositories[candidate.repositoryId] ?: return@firstOrNull false
+                        val expected = normalizeFingerprint(repository.signingKeyFingerprint)
+                        expected != null &&
+                            installed.signingFingerprints.contains(expected) &&
+                            candidate.extensionLib == installed.extensionLib
+                    }
+                    entry?.let { installed to it }
+                }
+
+            val installed = matched?.first
+                ?: packageCandidates.maxByOrNull { it.versionCode }!!
+            val trustedEntry = matched?.second
             val verified = trustedEntry != null
             val sourceCount = if (verified) {
                 dao.getSourcesForRepository(trustedEntry!!.repositoryId)
-                    .count { it.packageName == installed.packageName && !it.isNsfw }
+                    .count { it.packageName == packageName && !it.isNsfw }
             } else 0
             val status = when {
                 installed.isNsfw -> "Blocked by SAFE-content policy"
-                installed.extensionLib == null || !isSupportedLibrary(installed.extensionLib) -> "Unsupported extension API"
+                installed.extensionLib == null || !isSupportedLibrary(installed.extensionLib) ->
+                    "Unsupported extension API"
                 !installed.hasSourceClass -> "Missing source metadata"
                 trustedEntry == null -> "Not matched to a trusted SAFE repository"
                 else -> "Verified SAFE extension"
             }
             InstalledMangaExtension(
-                packageName = installed.packageName,
+                packageName = packageName,
                 name = installed.name,
                 versionName = installed.versionName,
                 versionCode = installed.versionCode,
@@ -85,19 +105,48 @@ class InstalledExtensionRegistry(
         return discovered
     }
 
-    private fun queryInstalledPackages(): List<PackageInfo> {
-        val flags = PackageManager.GET_META_DATA or PackageManager.GET_CONFIGURATIONS or
+    private fun packageInfoFlags(): Int =
+        PackageManager.GET_META_DATA or PackageManager.GET_CONFIGURATIONS or
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 PackageManager.GET_SIGNING_CERTIFICATES
             } else {
                 @Suppress("DEPRECATION")
                 PackageManager.GET_SIGNATURES
             }
+
+    @Suppress("DEPRECATION")
+    private fun queryInstalledPackages(): List<PackageInfo> {
+        val flags = packageInfoFlags()
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             packageManager.getInstalledPackages(PackageManager.PackageInfoFlags.of(flags.toLong()))
         } else {
-            @Suppress("DEPRECATION")
             packageManager.getInstalledPackages(flags)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun queryPrivateExtensionArchives(): List<PackageInfo> {
+        val directory = File(appContext.filesDir, PRIVATE_EXTENSION_DIRECTORY)
+        val archives = directory.listFiles()
+            ?.filter { it.isFile && it.extension == PRIVATE_EXTENSION_SUFFIX }
+            .orEmpty()
+        val flags = packageInfoFlags()
+        return archives.mapNotNull { archive ->
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getPackageArchiveInfo(
+                    archive.absolutePath,
+                    PackageManager.PackageInfoFlags.of(flags.toLong())
+                )
+            } else {
+                packageManager.getPackageArchiveInfo(archive.absolutePath, flags)
+            } ?: return@mapNotNull null
+
+            // Match the path handling used by Yōkai's pinned ExtensionLoader.
+            info.applicationInfo?.let { applicationInfo ->
+                applicationInfo.sourceDir = archive.absolutePath
+                applicationInfo.publicSourceDir = archive.absolutePath
+            } ?: return@mapNotNull null
+            info
         }
     }
 
@@ -168,6 +217,8 @@ class InstalledExtensionRegistry(
     )
 
     companion object {
+        private const val PRIVATE_EXTENSION_DIRECTORY = "exts"
+        private const val PRIVATE_EXTENSION_SUFFIX = "ext"
         private const val EXTENSION_FEATURE = "tachiyomi.extension"
         private const val METADATA_SOURCE_CLASS = "tachiyomi.extension.class"
         private const val METADATA_NAME = "tachiyomix.name"
