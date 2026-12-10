@@ -1,6 +1,7 @@
 [submodule "vendor/Yokai"]
 	path = vendor/Yokai
-	url = https://github.com/null2264/yokai.git
+	url = https://github.com/akiraa14200/yokai.git
+	branch = master
 
 [submodule "vendor/AniSync"]
 	path = vendor/AniSync
