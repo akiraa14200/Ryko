@@ -37,3 +37,16 @@ Therefore Ryko must host Yōkai's reusable modules and adapt the app-level entry
 ## Build behavior
 
 The current CI already checks out submodules recursively. The new source pin does not change Gradle settings or app dependencies, so this source-vendoring step should not alter the APK build.
+
+
+## Isolated upstream app-module compile spike
+
+Pinned upstream Yōkai commit: `46640b0967116ab5359e0f5d5803163e76fbed48`.
+
+CI now compiles both `:source:api:compileDebugKotlinAndroid` and `:app:compileDevDebugKotlin` in the upstream repository's own Gradle build. The isolated app-module compile passed in Ryko Actions run #627 (commit `459f3d97d1d7c079d15124908666e8eefd5e8d82`). Ryko's own Android debug build and unit tests also passed in that run.
+
+This proves the pinned upstream application module and its dependency graph can be compiled in CI; it does **not** make the module consumable as an Android library or embed its UI in Ryko. The upstream `:app` applies `yokai.android.application`, declares application ID `eu.kanade.tachiyomi`, and depends on Yōkai's app-wide modules and infrastructure. It must not be added as an `implementation(project(":app"))` dependency of Ryko.
+
+### Consequence for the integration path
+
+The next viable step is a purpose-built Android library/runtime boundary extracted from the upstream extension-loading path, with explicit dependencies and adapters for trust, preferences, and source lifecycle. Keep the upstream application module as a CI reference/build target only. Do not copy the loader alone, weaken signature/SAFE checks, or mark an extension source active until a real source instance has loaded successfully.
