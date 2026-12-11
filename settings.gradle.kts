@@ -1,8 +1,9 @@
 pluginManagement {
     repositories {
+        // Resolve Gradle plugin marker artifacts from their canonical repository first.
+        gradlePluginPortal()
         google()
         mavenCentral()
-        gradlePluginPortal()
     }
 }
 dependencyResolutionManagement {
