@@ -46,6 +46,14 @@ android {
 
 dependencies {
 
+    // Actual Yōkai modules are consumed from the isolated composite build.
+    // Its Gradle catalogs/conventions remain independent of Ryko's toolchain.
+    implementation("com.ryko.vendor:yokai-source-api:1.0")
+    implementation("com.ryko.vendor:yokai-data:1.0")
+    implementation("com.ryko.vendor:yokai-runtime:1.0")
+    implementation("com.ryko.vendor:yokai-host-api:1.0")
+    implementation("com.ryko.vendor:yokai-presentation-core:1.0")
+
     // Native Feed/Forum port dependencies (copied from AniSync's app module).
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
