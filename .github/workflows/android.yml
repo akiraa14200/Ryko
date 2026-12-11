@@ -1,4 +1,4 @@
-# CI workflow for the Yokai integration branch. Re-run after parser/test corrections (final protobuf fixture correction).
+# CI workflow for the Yokai integration branch. Retry transient Maven Central rate limits.
 name: Android CI
 
 concurrency:
@@ -59,8 +59,25 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
       - name: Compile pinned Yōkai source API
         working-directory: vendor/Yokai
-        run: ./gradlew :source:api:compileDebugKotlinAndroid
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            set +e
+            ./gradlew :source:api:compileDebugKotlinAndroid 2>&1 | tee /tmp/yokai-source-api.log
+            status=${PIPESTATUS[0]}
+            set -e
+            if [ "$status" -eq 0 ]; then
+              exit 0
+            fi
+            if ! grep -Eqi '429|Too Many Requests' /tmp/yokai-source-api.log; then
+              exit "$status"
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Maven Central rate limit detected; retrying in $((attempt * 30)) seconds (attempt $((attempt + 1))/3)."
+              sleep $((attempt * 30))
+            fi
+          done
+          exit 1
       - name: Compile pinned Yōkai app module without packaging it
         working-directory: vendor/Yokai
         run: ./gradlew :app:compileDevDebugKotlin
-
