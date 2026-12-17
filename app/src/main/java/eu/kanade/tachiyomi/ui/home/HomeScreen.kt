@@ -132,7 +132,10 @@ object HomeScreen : Screen() {
             val goToLibraryTab = { tabNavigator.current = LibraryTab }
             val goToHomeTab = { tabNavigator.current = HomeTab }
 
-            BackHandler(enabled = tabNavigator.current != HomeTab, onBack = goToHomeTab)
+            BackHandler(
+                enabled = tabNavigator.current != HomeTab && tabNavigator.current != LibraryTab,
+                onBack = goToHomeTab,
+            )
 
             LaunchedEffect(Unit) {
                 launch {
