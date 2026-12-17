@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import mihon.icons.materialsymbols.MaterialSymbols
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
@@ -22,7 +23,7 @@ data object HomeTab : Tab {
         get() = TabOptions(
             index = 0u,
             title = "Home",
-            icon = MaterialSymbols.Rounded.Explore,
+            icon = rememberVectorPainter(MaterialSymbols.Rounded.Explore),
         )
 
     @Composable
