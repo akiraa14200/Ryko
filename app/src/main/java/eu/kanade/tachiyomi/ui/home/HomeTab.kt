@@ -142,7 +142,7 @@ private class AniListHomeRepository(private val context: android.content.Context
               upcoming: Page(perPage: 10) { media(type: ${'$'}type, status: NOT_YET_RELEASED, sort: POPULARITY_DESC, isAdult: false) { ...RykoMedia } }
               hiddenGems: Page(perPage: 10) { media(type: ${'$'}type, sort: SCORE_DESC, popularity_lesser: 30000, averageScore_greater: 75, isAdult: false) { ...RykoMedia } }
               airing: Page(perPage: 30) {
-                airingSchedule(notYetAired: true, sort: TIME) { airingAt episode media { ...RykoMedia } }
+                airingSchedules(notYetAired: true, sort: TIME) { airingAt episode media { ...RykoMedia } }
               }
             }
             fragment RykoMedia on Media {
