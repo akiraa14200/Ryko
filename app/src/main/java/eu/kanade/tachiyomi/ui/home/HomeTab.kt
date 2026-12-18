@@ -132,7 +132,8 @@ private class AniListHomeRepository(private val context: android.content.Context
     suspend fun load(kind: MediaKind): HomeFeed = withContext(Dispatchers.IO) {
         HomeFeedCache.get(kind)?.let { return@withContext it }
         val graph = context.appGraph
-        val date = LocalDate.now()
+        val scheduleZone = ZoneId.of("Asia/Kolkata")
+        val date = LocalDate.now(scheduleZone)
         val season = when (date.monthValue) {
             in 1..3 -> "WINTER"
             in 4..6 -> "SPRING"
@@ -140,7 +141,7 @@ private class AniListHomeRepository(private val context: android.content.Context
             else -> "FALL"
         }
         val year = if (date.monthValue == 12) date.year + 1 else date.year
-        val zone = ZoneId.systemDefault()
+        val zone = scheduleZone
         val dayStart = date.atStartOfDay(zone).toEpochSecond().toInt()
         val dayEnd = date.plusDays(1).atStartOfDay(zone).toEpochSecond().toInt()
         val query = """
@@ -155,7 +156,7 @@ private class AniListHomeRepository(private val context: android.content.Context
               }
             }
             fragment RykoMedia on Media {
-              id title { userPreferred } coverImage { extraLarge large } bannerImage averageScore
+              id title { english romaji userPreferred } coverImage { extraLarge large } bannerImage averageScore
             }
         """.trimIndent()
         val variables = buildJsonObject {
@@ -210,7 +211,7 @@ private class AniListHomeRepository(private val context: android.content.Context
                 val media = obj["media"]?.mediaCard() ?: return@mapNotNull null
                 val episode = obj["episode"]?.intValue() ?: return@mapNotNull null
                 val at = obj["airingAt"]?.longValue() ?: return@mapNotNull null
-                if (Instant.ofEpochSecond(at).atZone(ZoneId.systemDefault()).toLocalDate() == date) {
+                if (Instant.ofEpochSecond(at).atZone(scheduleZone).toLocalDate() == date) {
                     AiringCard(media, episode, at)
                 } else null
             }?.sortedBy { it.airingAt }.orEmpty()
@@ -551,7 +552,7 @@ private fun AiringTodaySection(items: List<AiringCard>, onClick: (AiringCard) ->
                             Modifier.width(itemWidth).padding(end = 12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            val time = LocalDateTime.ofInstant(Instant.ofEpochSecond(slot.airingAt), ZoneId.systemDefault()).format(formatter)
+                            val time = LocalDateTime.ofInstant(Instant.ofEpochSecond(slot.airingAt), ZoneId.of("Asia/Kolkata")).format(formatter)
                             Text(time, color = MutedText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Box(
                                 Modifier.fillMaxWidth().padding(top = 10.dp).height(210.dp)
