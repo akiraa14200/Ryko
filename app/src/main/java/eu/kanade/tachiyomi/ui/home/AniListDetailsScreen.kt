@@ -307,7 +307,15 @@ class AniListDetailsScreen(
                                     ).mapNotNull { (label, value) -> value?.let { label to it } },
                                 )
                                 
-                                data.stringList("synonyms").takeIf { it.isNotEmpty() }?.let { DetailCard("Synonyms") { Text(it.joinToString(" · "), color = colors.onSurfaceVariant, fontSize = 13.sp) } }
+                                data.stringList("synonyms").takeIf { it.isNotEmpty() }?.let { synonyms ->
+                                    DetailCard("Synonyms") {
+                                        Text(
+                                            synonyms.joinToString(" · "),
+                                            color = colors.onSurfaceVariant,
+                                            fontSize = 13.sp,
+                                        )
+                                    }
+                                }
                                 data.stringList("genres").takeIf { it.isNotEmpty() }?.let { DetailChips("Genres", it) }
                                 data.tagNames().takeIf { it.isNotEmpty() }?.let { DetailChips("Tags", it) }
                                 data.relationTitles().takeIf { it.isNotEmpty() }?.let {
