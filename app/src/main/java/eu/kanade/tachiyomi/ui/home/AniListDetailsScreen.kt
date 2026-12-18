@@ -316,8 +316,12 @@ class AniListDetailsScreen(
                                         )
                                     }
                                 }
-                                data.stringList("genres").takeIf { it.isNotEmpty() }?.let { DetailChips("Genres", it) }
-                                data.tagNames().takeIf { it.isNotEmpty() }?.let { DetailChips("Tags", it) }
+                                data.stringList("genres").takeIf { it.isNotEmpty() }?.let {
+                                    DetailChips("Genres", it)
+                                }
+                                data.tagNames().takeIf { it.isNotEmpty() }?.let {
+                                    DetailChips("Tags", it)
+                                }
                                 data.relationTitles().takeIf { it.isNotEmpty() }?.let {
                                     DetailChips("Related titles", it)
                                 }
