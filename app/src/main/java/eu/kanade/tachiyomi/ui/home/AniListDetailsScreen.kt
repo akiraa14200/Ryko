@@ -231,7 +231,16 @@ class AniListDetailsScreen(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(7.dp),
                                         ) {
-                                            AsyncImage(link.third, link.first, Modifier.size(20.dp), contentScale = ContentScale.Fit)
+                                            if (link.third != null) {
+                                                AsyncImage(
+                                                    link.third,
+                                                    link.first,
+                                                    Modifier.size(20.dp),
+                                                    contentScale = ContentScale.Fit,
+                                                )
+                                            } else {
+                                                Text("↗", color = colors.primary, fontSize = 17.sp)
+                                            }
                                             Text(link.first, color = colors.onSurface, fontSize = 13.sp)
                                         }
                                     }
