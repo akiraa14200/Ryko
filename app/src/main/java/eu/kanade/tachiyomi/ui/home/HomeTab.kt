@@ -70,7 +70,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import mihon.app.di.appGraph
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Explore
 import okhttp3.MediaType.Companion.toMediaType
@@ -125,10 +124,6 @@ private class AniListHomeRepository(private val context: android.content.Context
 
     suspend fun load(kind: MediaKind): HomeFeed = withContext(Dispatchers.IO) {
         HomeFeedCache.get(kind)?.let { return@withContext it }
-        val graph = context.appGraph
-        val tracker = graph.trackerManager.aniList
-        val userId = tracker.getUsername().toIntOrNull()
-        val token = if (tracker.isLoggedIn) tracker.loadOAuth()?.accessToken else null
         val date = LocalDate.now()
         val season = when (date.monthValue) {
             in 1..3 -> "WINTER"
@@ -138,7 +133,7 @@ private class AniListHomeRepository(private val context: android.content.Context
         }
         val year = if (date.monthValue == 12) date.year + 1 else date.year
         val query = """
-            query RykoHome(${'$'}type: MediaType!, ${'$'}season: MediaSeason!, ${'$'}year: Int!, ${'$'}userId: Int) {
+            query RykoHome(${'$'}type: MediaType!, ${'$'}season: MediaSeason!, ${'$'}year: Int!) {
               trending: Page(perPage: 10) { media(type: ${'$'}type, sort: TRENDING_DESC, isAdult: false) { ...RykoMedia } }
               season: Page(perPage: 10) { media(type: ${'$'}type, season: ${'$'}season, seasonYear: ${'$'}year, sort: POPULARITY_DESC, isAdult: false) { ...RykoMedia } }
               topRated: Page(perPage: 10) { media(type: ${'$'}type, sort: SCORE_DESC, isAdult: false) { ...RykoMedia } }
@@ -146,9 +141,6 @@ private class AniListHomeRepository(private val context: android.content.Context
               hiddenGems: Page(perPage: 10) { media(type: ${'$'}type, sort: SCORE_DESC, popularity_lesser: 30000, averageScore_greater: 75, isAdult: false) { ...RykoMedia } }
               airing: Page(perPage: 30) {
                 airingSchedule(notYetAired: true, sort: TIME) { airingAt episode media { ...RykoMedia } }
-              }
-              continuing: MediaListCollection(userId: ${'$'}userId, type: ${'$'}type, status: CURRENT, sort: UPDATED_TIME_DESC) {
-                lists { entries { progress media { ...RykoMedia } } }
               }
             }
             fragment RykoMedia on Media {
@@ -159,7 +151,6 @@ private class AniListHomeRepository(private val context: android.content.Context
             put("type", JsonPrimitive(kind.api))
             put("season", JsonPrimitive(season))
             put("year", JsonPrimitive(year))
-            put("userId", userId?.let { JsonPrimitive(it) } ?: JsonNull)
         }
         val body = buildJsonObject {
             put("query", JsonPrimitive(query))
@@ -169,7 +160,6 @@ private class AniListHomeRepository(private val context: android.content.Context
             .url("https://graphql.anilist.co")
             .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
             .header("Accept", "application/json")
-            .apply { if (!token.isNullOrBlank()) header("Authorization", "Bearer $token") }
             .build()
         var response: okhttp3.Response? = null
         for (attempt in 0..2) {
@@ -185,8 +175,15 @@ private class AniListHomeRepository(private val context: android.content.Context
         val finalResponse = response
             ?: error("AniList is temporarily rate-limiting requests. Please try again in a minute.")
         val responseText = finalResponse.use { result ->
-            if (!result.isSuccessful) error("AniList request failed (" + result.code + ")")
-            result.body?.string().orEmpty()
+            val text = result.body?.string().orEmpty()
+            if (!result.isSuccessful) {
+                val detail = runCatching {
+                    json.parseToJsonElement(text).jsonObject["errors"]?.jsonArray
+                        ?.firstOrNull()?.jsonObject?.get("message")?.jsonPrimitive?.contentOrNull
+                }.getOrNull()
+                error(detail?.let { "AniList: $it" } ?: "AniList request failed (" + result.code + ")")
+            }
+            text
         }
         val data = json.parseToJsonElement(responseText).jsonObject["data"]?.jsonObject
             ?: error("AniList returned no feed data")
@@ -205,18 +202,11 @@ private class AniListHomeRepository(private val context: android.content.Context
                 } else null
             }?.sortedBy { it.airingAt }.orEmpty()
 
-        val continuing = data["continuing"]?.jsonObject?.get("lists")?.arrayOrEmpty()
-            ?.flatMap { it.jsonObject["entries"]?.arrayOrEmpty().orEmpty() }
-            ?.mapNotNull { entry ->
-                val obj = entry.jsonObject
-                val media = obj["media"]?.mediaCard() ?: return@mapNotNull null
-                media.copy(progress = obj["progress"]?.intValue())
-            }?.distinctBy { it.id }.orEmpty()
 
         HomeFeed(
             trending = list("trending"),
             airing = if (kind == MediaKind.Anime) airing else emptyList(),
-            continuing = continuing,
+            continuing = emptyList(),
             season = list("season"),
             topRated = list("topRated"),
             upcoming = list("upcoming"),
