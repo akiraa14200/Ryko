@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.size
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
@@ -90,7 +92,7 @@ class AniListDetailsScreen(
                             id title { english romaji native } coverImage { extraLarge large } bannerImage
                             description(asHtml: false) format status episodes chapters volumes duration
                             season seasonYear startDate { year month day } endDate { year month day }
-                            averageScore meanScore popularity favourites source genres synonyms
+                            averageScore meanScore popularity favourites source genres synonyms externalLinks { site url icon type }
                             studios(isMain: true) { nodes { name } }
                             tags { name rank isMediaSpoiler }
                             rankings { rank type context }
