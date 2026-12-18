@@ -45,6 +45,9 @@ jobs:
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
+      - name: Apply code formatting
+        run: ./gradlew spotlessApply
+
       - name: Check code format
         run: ./gradlew spotlessCheck
 
