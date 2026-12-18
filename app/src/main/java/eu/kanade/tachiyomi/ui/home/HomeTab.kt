@@ -304,12 +304,12 @@ private fun AniListHomeScreen() {
             MediaSection("Trending now", feed.trending) { navigator.push(AniListDetailsScreen(it.id, kind.api)) }
             if (kind == MediaKind.Anime) AiringTodaySection(feed.airing) { navigator.push(AniListDetailsScreen(it.media.id, kind.api)) }
             MediaSection(if (kind == MediaKind.Anime) "Continue Watching" else "Continue Reading", feed.continuing, showProgress = true) {
-                openMedia(context, it.id, kind)
+                navigator.push(AniListDetailsScreen(it.id, kind.api))
             }
-            MediaSection("Popular This Season", feed.season) { openMedia(context, it.id, kind) }
-            MediaSection("Top Rated", feed.topRated) { openMedia(context, it.id, kind) }
-            MediaSection("Upcoming", feed.upcoming) { openMedia(context, it.id, kind) }
-            MediaSection("Hidden Gems", feed.hiddenGems) { openMedia(context, it.id, kind) }
+            MediaSection("Popular This Season", feed.season) { navigator.push(AniListDetailsScreen(it.id, kind.api)) }
+            MediaSection("Top Rated", feed.topRated) { navigator.push(AniListDetailsScreen(it.id, kind.api)) }
+            MediaSection("Upcoming", feed.upcoming) { navigator.push(AniListDetailsScreen(it.id, kind.api)) }
+            MediaSection("Hidden Gems", feed.hiddenGems) { navigator.push(AniListDetailsScreen(it.id, kind.api)) }
         }
         if (error != null) {
             Text(error.orEmpty(), color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
