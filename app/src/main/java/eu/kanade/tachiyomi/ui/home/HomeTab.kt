@@ -126,16 +126,16 @@ private class AniListHomeRepository(private val context: android.content.Context
         }
         val year = if (date.monthValue == 12) date.year + 1 else date.year
         val query = """
-            query RykoHome($type: MediaType!, $season: MediaSeason!, $year: Int!, $userId: Int) {
-              trending: Page(perPage: 10) { media(type: $type, sort: TRENDING_DESC, isAdult: false) { ...RykoMedia } }
-              season: Page(perPage: 10) { media(type: $type, season: $season, seasonYear: $year, sort: POPULARITY_DESC, isAdult: false) { ...RykoMedia } }
-              topRated: Page(perPage: 10) { media(type: $type, sort: SCORE_DESC, isAdult: false) { ...RykoMedia } }
-              upcoming: Page(perPage: 10) { media(type: $type, status: NOT_YET_RELEASED, sort: POPULARITY_DESC, isAdult: false) { ...RykoMedia } }
-              hiddenGems: Page(perPage: 10) { media(type: $type, sort: SCORE_DESC, popularity_lesser: 30000, averageScore_greater: 75, isAdult: false) { ...RykoMedia } }
+            query RykoHome(${'$'}type: MediaType!, ${'$'}season: MediaSeason!, ${'$'}year: Int!, ${'$'}userId: Int) {
+              trending: Page(perPage: 10) { media(type: ${'$'}type, sort: TRENDING_DESC, isAdult: false) { ...RykoMedia } }
+              season: Page(perPage: 10) { media(type: ${'$'}type, season: ${'$'}season, seasonYear: ${'$'}year, sort: POPULARITY_DESC, isAdult: false) { ...RykoMedia } }
+              topRated: Page(perPage: 10) { media(type: ${'$'}type, sort: SCORE_DESC, isAdult: false) { ...RykoMedia } }
+              upcoming: Page(perPage: 10) { media(type: ${'$'}type, status: NOT_YET_RELEASED, sort: POPULARITY_DESC, isAdult: false) { ...RykoMedia } }
+              hiddenGems: Page(perPage: 10) { media(type: ${'$'}type, sort: SCORE_DESC, popularity_lesser: 30000, averageScore_greater: 75, isAdult: false) { ...RykoMedia } }
               airing: Page(perPage: 30) {
                 airingSchedule(notYetAired: true, sort: TIME) { airingAt episode media { ...RykoMedia } }
               }
-              continuing: MediaListCollection(userId: $userId, type: $type, status: CURRENT, sort: UPDATED_TIME_DESC) {
+              continuing: MediaListCollection(userId: ${'$'}userId, type: ${'$'}type, status: CURRENT, sort: UPDATED_TIME_DESC) {
                 lists { entries { progress media { ...RykoMedia } } }
               }
             }
