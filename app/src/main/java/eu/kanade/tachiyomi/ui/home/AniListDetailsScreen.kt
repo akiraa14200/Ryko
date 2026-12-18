@@ -92,7 +92,8 @@ class AniListDetailsScreen(
                             id title { english romaji native } coverImage { extraLarge large } bannerImage
                             description(asHtml: false) format status episodes chapters volumes duration
                             season seasonYear startDate { year month day } endDate { year month day }
-                            averageScore meanScore popularity favourites source genres synonyms externalLinks { site url icon type }
+                            averageScore meanScore popularity favourites source genres synonyms
+                            externalLinks { site url icon type }
                             studios(isMain: true) { nodes { name } }
                             tags { name rank isMediaSpoiler }
                             rankings { rank type context }
