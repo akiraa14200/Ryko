@@ -452,6 +452,49 @@ private fun JsonObject.dateRange(): String? = runCatching {
 private fun JsonObject.tagNames(): List<String> = runCatching {
     this["tags"]?.jsonArray?.mapNotNull { it.jsonObject["name"]?.jsonPrimitive?.contentOrNull }
 }.getOrNull().orEmpty()
+@Composable
+private fun DetailActionButton(
+    title: String,
+    icon: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.height(52.dp).clickable(onClick = onClick),
+        color = colors.primaryContainer,
+        shape = RoundedCornerShape(28.dp),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Text(icon, color = colors.onPrimaryContainer, fontSize = 20.sp)
+            Spacer(Modifier.width(8.dp))
+            Text(title, color = colors.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+private fun openAniList(context: android.content.Context, mediaType: String, mediaId: Int) {
+    val path = if (mediaType == "MANGA") "manga" else "anime"
+    runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://anilist.co/" + path + "/" + mediaId + "/")))
+    }
+}
+
+private fun JsonObject.platformLinks(): List<Triple<String, String, String?>> = runCatching {
+    this["externalLinks"]?.jsonArray?.mapNotNull { item ->
+        val link = item.jsonObject
+        val type = link["type"]?.jsonPrimitive?.contentOrNull
+        val url = link["url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+        val site = link["site"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+        if (type != "STREAMING" && type != "DOWNLOAD") return@mapNotNull null
+        Triple(site, url, link["icon"]?.jsonPrimitive?.contentOrNull)
+    }
+}.getOrNull().orEmpty()
+
 private fun JsonObject.characterEntries(): List<Pair<JsonObject, JsonObject?>> = runCatching {
     this["characters"]?.jsonObject?.get("edges")?.jsonArray?.mapNotNull { edge ->
         val node = edge.jsonObject["node"]?.jsonObject ?: return@mapNotNull null
