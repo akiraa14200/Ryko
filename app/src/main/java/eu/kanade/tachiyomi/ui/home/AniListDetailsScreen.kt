@@ -79,8 +79,8 @@ class AniListDetailsScreen(
             try {
                 media = withContext(Dispatchers.IO) {
                     val query = """
-                        query RykoMediaDetails(${': Int!, ${': MediaType!) {}id: Int!, ${ ' }type: MediaType!) {}type: MediaType!) {}id: Int!, ${ ' }type: MediaType!) {
-                          Media(id: ${', type: ${') {}id, type: ${ ' }type) {}type) {}id, type: ${ ' }type) {
+                        query RykoMediaDetails(${'$'}id: Int!, ${'$'}type: MediaType!) {
+                          Media(id: ${'$'}id, type: ${'$'}type) {
                             id title { english romaji native } coverImage { extraLarge large } bannerImage
                             description(asHtml: false) format status episodes chapters volumes duration
                             season seasonYear startDate { year month day } endDate { year month day }
