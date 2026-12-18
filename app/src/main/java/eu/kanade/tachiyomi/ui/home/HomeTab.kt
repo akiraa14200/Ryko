@@ -400,17 +400,18 @@ private fun AiringTodaySection(items: List<AiringCard>, onClick: (AiringCard) ->
         } else {
             val formatter = remember { DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()) }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 13.dp)) {
-                Column(Modifier.width(56.dp).padding(top = 23.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.clip(RoundedCornerShape(50)).background(RykoCyan).padding(horizontal = 9.dp, vertical = 5.dp)) {
-                        Text("NOW", color = Color(0xFF061216), fontSize = 9.sp, fontWeight = FontWeight.Black)
-                    }
-                    Spacer(Modifier.height(13.dp))
-                    Canvas(Modifier.fillMaxWidth().height(1.dp)) {
-                        drawLine(Color(0xFF3A3D42), androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Offset(size.width, 0f), 1.dp.toPx())
+                Column(Modifier.width(56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.fillMaxWidth().height(37.dp), contentAlignment = Alignment.Center) {
+                        Canvas(Modifier.fillMaxSize()) {
+                            drawLine(Color(0xFF3A3D42), androidx.compose.ui.geometry.Offset(0f, size.height / 2), androidx.compose.ui.geometry.Offset(size.width, size.height / 2), 1.dp.toPx())
+                        }
+                        Box(Modifier.clip(RoundedCornerShape(50)).background(RykoCyan).padding(horizontal = 9.dp, vertical = 5.dp)) {
+                            Text("NOW", color = Color(0xFF061216), fontSize = 9.sp, fontWeight = FontWeight.Black)
+                        }
                     }
                 }
                 items.forEach { slot ->
-                    Column(Modifier.width(150.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.width(160.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         val time = LocalDateTime.ofInstant(Instant.ofEpochSecond(slot.airingAt), ZoneId.systemDefault()).format(formatter)
                         Text(time, color = MutedText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Box(Modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.Center) {
@@ -420,7 +421,7 @@ private fun AiringTodaySection(items: List<AiringCard>, onClick: (AiringCard) ->
                             }
                         }
                         Box(
-                            Modifier.fillMaxWidth().height(210.dp).padding(end = 10.dp).clip(RoundedCornerShape(20.dp))
+                            Modifier.width(150.dp).height(210.dp).clip(RoundedCornerShape(20.dp))
                                 .background(RykoSurface).clickable { onClick(slot) },
                         ) {
                             AsyncImage(slot.media.cover, slot.media.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -428,7 +429,6 @@ private fun AiringTodaySection(items: List<AiringCard>, onClick: (AiringCard) ->
                                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF5000000)))))
                             Text("EP ${slot.episode}", Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 12.dp), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
                         }
-                        Text(slot.media.title, color = MutedText, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp, end = 10.dp))
                     }
                 }
             }
