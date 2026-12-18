@@ -208,7 +208,7 @@ class AniListDetailsScreen(
                                 openAniList(context, mediaType, mediaId)
                             }
                         }
-                        data.platformLinks().takeIf { it.isNotEmpty() }?.let { links ->
+                        data.platformLinks(mediaType).takeIf { it.isNotEmpty() }?.let { links ->
                             DetailHeading(if (mediaType == "MANGA") "Read on" else "Watch on")
                             Row(
                                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
@@ -494,13 +494,14 @@ private fun openAniList(context: android.content.Context, mediaType: String, med
     }
 }
 
-private fun JsonObject.platformLinks(): List<Triple<String, String, String?>> = runCatching {
+private fun JsonObject.platformLinks(mediaType: String): List<Triple<String, String, String?>> = runCatching {
     this["externalLinks"]?.jsonArray?.mapNotNull { item ->
         val link = item.jsonObject
         val type = link["type"]?.jsonPrimitive?.contentOrNull
         val url = link["url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
         val site = link["site"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-        if (type != "STREAMING" && type != "DOWNLOAD") return@mapNotNull null
+        val supportedType = type == "STREAMING" || (mediaType == "MANGA" && type == "INFO")
+        if (!supportedType) return@mapNotNull null
         Triple(site, url, link["icon"]?.jsonPrimitive?.contentOrNull)
     }
 }.getOrNull().orEmpty()
