@@ -1,7 +1,5 @@
 package eu.kanade.tachiyomi.ui.home
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -49,6 +47,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
+import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.util.Screen
 import cafe.adriel.voyager.navigator.tab.TabOptions
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.util.Tab
@@ -225,7 +226,11 @@ private class AniListHomeRepository(private val context: android.content.Context
 
     private fun JsonElement.mediaCard(): MediaCard? {
         val obj = runCatching { jsonObject }.getOrNull() ?: return null
-        val title = obj["title"]?.jsonObject?.get("userPreferred")?.stringValue() ?: return null
+        val titleObject = obj["title"]?.jsonObject
+        val title = titleObject?.get("english")?.stringValue()?.takeIf { it.isNotBlank() }
+            ?: titleObject?.get("romaji")?.stringValue()?.takeIf { it.isNotBlank() }
+            ?: titleObject?.get("userPreferred")?.stringValue()?.takeIf { it.isNotBlank() }
+            ?: return null
         val image = obj["coverImage"]?.jsonObject?.let {
             it["extraLarge"]?.stringValue() ?: it["large"]?.stringValue()
         } ?: return null
@@ -247,6 +252,7 @@ private class AniListHomeRepository(private val context: android.content.Context
 @Composable
 private fun AniListHomeScreen() {
     val context = LocalContext.current
+    val navigator = LocalNavigator.currentOrThrow
     var kind by remember { mutableStateOf(MediaKind.Anime) }
     var feed by remember { mutableStateOf(HomeFeed()) }
     var loading by remember { mutableStateOf(true) }
@@ -294,9 +300,9 @@ private fun AniListHomeScreen() {
         if (loading && feed.trending.isEmpty()) {
             HomeSkeletonContent(kind)
         } else {
-            CurvedCarousel(feed.trending.take(6)) { openMedia(context, it.id, kind) }
-            MediaSection("Trending now", feed.trending) { openMedia(context, it.id, kind) }
-            if (kind == MediaKind.Anime) AiringTodaySection(feed.airing) { openMedia(context, it.media.id, kind) }
+            CurvedCarousel(feed.trending.take(6)) { navigator.push(AniListDetailsScreen(it.id, kind.api)) }
+            MediaSection("Trending now", feed.trending) { navigator.push(AniListDetailsScreen(it.id, kind.api)) }
+            if (kind == MediaKind.Anime) AiringTodaySection(feed.airing) { navigator.push(AniListDetailsScreen(it.media.id, kind.api)) }
             MediaSection(if (kind == MediaKind.Anime) "Continue Watching" else "Continue Reading", feed.continuing, showProgress = true) {
                 openMedia(context, it.id, kind)
             }
@@ -387,7 +393,7 @@ private fun CurvedCarousel(items: List<MediaCard>, onClick: (MediaCard) -> Unit)
         if (items.size > 1) {
             while (true) {
                 delay(4_000)
-                pager.animateScrollToPage(pager.currentPage + 1)
+                pager.animateScrollToPage(pager.currentPage + 1, animationSpec = tween(durationMillis = 900))
             }
         }
     }
@@ -579,9 +585,3 @@ private fun AiringTodaySection(items: List<AiringCard>, onClick: (AiringCard) ->
     }
 }
 
-private fun openMedia(context: android.content.Context, id: Int, kind: MediaKind) {
-    val path = if (kind == MediaKind.Anime) "anime" else "manga"
-    runCatching {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://anilist.co/$path/$id")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
-}
