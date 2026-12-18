@@ -379,7 +379,7 @@ private fun KindChip(label: String, selected: Boolean, onClick: () -> Unit) {
         Modifier.clip(RoundedCornerShape(50)).background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
             .clickable(onClick = onClick).padding(horizontal = 17.dp, vertical = 9.dp),
     ) {
-        Text(label, color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -523,16 +523,18 @@ private fun AiringTodaySection(items: List<AiringCard>, onClick: (AiringCard) ->
                 scrollState.animateScrollTo(target)
             }
 
+            val scheduleAccent = MaterialTheme.colorScheme.primary
+            val scheduleTrack = MaterialTheme.colorScheme.outlineVariant
             Column(Modifier.fillMaxWidth().horizontalScroll(scrollState)) {
                 Box(Modifier.width(totalWidth).height(42.dp)) {
                     Canvas(Modifier.fillMaxWidth().height(42.dp)) {
                         val y = 23.dp.toPx()
                         val endX = size.width * progress
-                        drawLine(Color(0xFF30383A), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 3.dp.toPx())
-                        drawLine(MaterialTheme.colorScheme.primary, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(endX, y), 3.dp.toPx())
+                        drawLine(scheduleTrack, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 3.dp.toPx())
+                        drawLine(scheduleAccent, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(endX, y), 3.dp.toPx())
                         items.forEachIndexed { index, _ ->
                             val x = (itemWidth * index + itemWidth / 2).toPx()
-                            drawCircle(if (index.toFloat() / (items.size - 1).coerceAtLeast(1) <= progress) MaterialTheme.colorScheme.primary else Color(0xFF30383A), 5.dp.toPx(), androidx.compose.ui.geometry.Offset(x, y))
+                            drawCircle(if (index.toFloat() / (items.size - 1).coerceAtLeast(1) <= progress) scheduleAccent else scheduleTrack, 5.dp.toPx(), androidx.compose.ui.geometry.Offset(x, y))
                         }
                     }
                     Box(
