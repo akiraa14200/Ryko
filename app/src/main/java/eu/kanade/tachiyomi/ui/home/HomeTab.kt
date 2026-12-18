@@ -2,7 +2,11 @@ package eu.kanade.tachiyomi.ui.home
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,6 +61,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.absoluteValue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -109,10 +114,20 @@ private data class HomeFeed(
     val hiddenGems: List<MediaCard> = emptyList(),
 )
 
+private object HomeFeedCache {
+    private val feeds = mutableMapOf<MediaKind, Pair<Long, HomeFeed>>()
+    @Synchronized fun get(kind: MediaKind): HomeFeed? =
+        feeds[kind]?.takeIf { System.currentTimeMillis() - it.first < 5 * 60 * 1000L }?.second
+    @Synchronized fun put(kind: MediaKind, feed: HomeFeed) {
+        feeds[kind] = System.currentTimeMillis() to feed
+    }
+}
+
 private class AniListHomeRepository(private val context: android.content.Context) {
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun load(kind: MediaKind): HomeFeed = withContext(Dispatchers.IO) {
+        HomeFeedCache.get(kind)?.let { return@withContext it }
         val graph = context.appGraph
         val tracker = graph.trackerManager.aniList
         val userId = tracker.getUsername().toIntOrNull()
@@ -159,9 +174,23 @@ private class AniListHomeRepository(private val context: android.content.Context
             .header("Accept", "application/json")
             .apply { if (!token.isNullOrBlank()) header("Authorization", "Bearer $token") }
             .build()
-        val response = graph.networkHelper.client.newCall(request).execute()
-        val responseText = response.body?.string().orEmpty()
-        if (!response.isSuccessful) error("AniList request failed (${response.code})")
+        var response: okhttp3.Response? = null
+        for (attempt in 0..2) {
+            val current = graph.networkHelper.client.newCall(request).execute()
+            if (current.code != 429) {
+                response = current
+                break
+            }
+            val retrySeconds = current.header("Retry-After")?.toLongOrNull()
+            current.close()
+            if (attempt < 2) delay((retrySeconds ?: (2L shl attempt)).coerceIn(2L, 60L) * 1000L)
+        }
+        val finalResponse = response
+            ?: error("AniList is temporarily rate-limiting requests. Please try again in a minute.")
+        val responseText = finalResponse.use { result ->
+            if (!result.isSuccessful) error("AniList request failed (" + result.code + ")")
+            result.body?.string().orEmpty()
+        }
         val data = json.parseToJsonElement(responseText).jsonObject["data"]?.jsonObject
             ?: error("AniList returned no feed data")
 
@@ -195,7 +224,7 @@ private class AniListHomeRepository(private val context: android.content.Context
             topRated = list("topRated"),
             upcoming = list("upcoming"),
             hiddenGems = list("hiddenGems"),
-        )
+        ).also { HomeFeedCache.put(kind, it) }
     }
 
     private fun JsonElement.mediaCard(): MediaCard? {
@@ -267,29 +296,71 @@ private fun AniListHomeScreen() {
         )
 
         if (loading && feed.trending.isEmpty()) {
-            Box(Modifier.fillMaxWidth().height(238.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = RykoCyan, strokeWidth = 2.dp)
-            }
+            HomeSkeletonContent(kind)
         } else {
             CurvedCarousel(feed.trending.take(6)) { openMedia(context, it.id, kind) }
+            MediaSection("Trending now", feed.trending) { openMedia(context, it.id, kind) }
+            if (kind == MediaKind.Anime) AiringTodaySection(feed.airing) { openMedia(context, it.media.id, kind) }
+            MediaSection(if (kind == MediaKind.Anime) "Continue Watching" else "Continue Reading", feed.continuing, showProgress = true) {
+                openMedia(context, it.id, kind)
+            }
+            MediaSection("Popular This Season", feed.season) { openMedia(context, it.id, kind) }
+            MediaSection("Top Rated", feed.topRated) { openMedia(context, it.id, kind) }
+            MediaSection("Upcoming", feed.upcoming) { openMedia(context, it.id, kind) }
+            MediaSection("Hidden Gems", feed.hiddenGems) { openMedia(context, it.id, kind) }
         }
-        if (error != null && feed.trending.isEmpty()) {
-            Text(error.orEmpty(), color = Color(0xFFFF8A80), modifier = Modifier.padding(20.dp))
+        if (error != null) {
+            Text(error.orEmpty(), color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
         }
+    }
+}
 
-        MediaSection("Trending now", feed.trending) { openMedia(context, it.id, kind) }
-        if (kind == MediaKind.Anime) AiringTodaySection(feed.airing) { openMedia(context, it.media.id, kind) }
-        MediaSection(if (kind == MediaKind.Anime) "Continue Watching" else "Continue Reading", feed.continuing, showProgress = true) {
-            openMedia(context, it.id, kind)
-        }
-        MediaSection("Popular This Season", feed.season) { openMedia(context, it.id, kind) }
-        MediaSection("Top Rated", feed.topRated) { openMedia(context, it.id, kind) }
-        MediaSection("Upcoming", feed.upcoming) { openMedia(context, it.id, kind) }
-        MediaSection("Hidden Gems", feed.hiddenGems) { openMedia(context, it.id, kind) }
 
-        if (loading) CircularProgressIndicator(color = RykoCyan, strokeWidth = 2.dp, modifier = Modifier.padding(24.dp).size(20.dp))
-        if (error != null && feed.trending.isNotEmpty()) {
-            Text(error.orEmpty(), color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+@Composable
+private fun HomeSkeletonContent(kind: MediaKind) {
+    val transition = rememberInfiniteTransition(label = "homeSkeleton")
+    val alpha by transition.animateFloat(
+        initialValue = 0.28f,
+        targetValue = 0.62f,
+        animationSpec = infiniteRepeatable(tween(850), repeatMode = RepeatMode.Reverse),
+        label = "skeletonAlpha",
+    )
+    val skeletonColor = Color.White.copy(alpha = alpha)
+    @Composable
+    fun block(modifier: Modifier) {
+        Box(modifier.clip(RoundedCornerShape(13.dp)).background(skeletonColor))
+    }
+
+    block(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(190.dp).clip(RoundedCornerShape(20.dp)))
+    val titles = listOf(
+        "Trending now",
+        if (kind == MediaKind.Anime) "Airing today" else "Continue Reading",
+        if (kind == MediaKind.Anime) "Continue Watching" else "Popular This Season",
+        "Popular This Season",
+        "Top Rated",
+        "Upcoming",
+        "Hidden Gems",
+    ).distinct()
+    titles.forEach {
+        Column(Modifier.fillMaxWidth().padding(top = 25.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                block(Modifier.width(4.dp).height(23.dp))
+                block(Modifier.padding(start = 10.dp).width(150.dp).height(18.dp))
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 13.dp).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Spacer(Modifier.width(8.dp))
+                repeat(5) {
+                    Column(Modifier.width(112.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        block(Modifier.fillMaxWidth().height(164.dp))
+                        block(Modifier.width(94.dp).height(10.dp))
+                        block(Modifier.width(58.dp).height(8.dp))
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+            }
         }
     }
 }
