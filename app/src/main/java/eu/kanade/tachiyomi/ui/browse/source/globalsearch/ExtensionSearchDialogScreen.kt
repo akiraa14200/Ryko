@@ -217,7 +217,7 @@ class ExtensionSearchDialogScreen(
                                         modifier = Modifier.fillMaxWidth().heightIn(max = 530.dp),
                                         verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        items(result.result, key = { it.url }) { manga ->
+                                        items(result.result, key = { it.id }) { manga ->
                                             Surface(
                                                 modifier = Modifier.fillMaxWidth().clickable {
                                                     navigator.push(MangaScreen(manga.id, true))
@@ -232,7 +232,10 @@ class ExtensionSearchDialogScreen(
                                                 ) {
                                                     Box(
                                                         Modifier.size(48.dp, 66.dp)
-                                                            .background(colors.surfaceVariant, RoundedCornerShape(8.dp)),
+                                                            .background(
+                                                                colors.surfaceVariant,
+                                                                RoundedCornerShape(8.dp),
+                                                            ),
                                                         contentAlignment = Alignment.Center,
                                                     ) {
                                                         Text("▤", color = colors.onSurfaceVariant, fontSize = 22.sp)
