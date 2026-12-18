@@ -125,6 +125,7 @@ private class AniListHomeRepository(private val context: android.content.Context
 
     suspend fun load(kind: MediaKind): HomeFeed = withContext(Dispatchers.IO) {
         HomeFeedCache.get(kind)?.let { return@withContext it }
+        val graph = context.appGraph
         val date = LocalDate.now()
         val season = when (date.monthValue) {
             in 1..3 -> "WINTER"
