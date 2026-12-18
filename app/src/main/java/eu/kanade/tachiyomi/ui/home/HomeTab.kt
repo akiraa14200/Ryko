@@ -30,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -83,10 +84,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
-private val RykoBlack = Color(0xFF0A0A0A)
-private val RykoSurface = Color(0xFF17191C)
-private val RykoCyan = Color(0xFF55DDF2)
-private val MutedText = Color(0xFF969BA3)
 
 data object HomeTab : Tab {
     override val options: TabOptions
@@ -276,7 +273,7 @@ private fun AniListHomeScreen() {
     }
 
     Column(
-        Modifier.fillMaxSize().background(RykoBlack).windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 28.dp),
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 28.dp),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -284,17 +281,17 @@ private fun AniListHomeScreen() {
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("RYKO", color = RykoCyan, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                Text("RYKO", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
                 Text("Discover", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             }
-            Row(Modifier.clip(RoundedCornerShape(50)).background(RykoSurface).padding(4.dp)) {
+            Row(Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainer).padding(4.dp)) {
                 KindChip("Anime", kind == MediaKind.Anime) { kind = MediaKind.Anime }
                 KindChip("Manga", kind == MediaKind.Manga) { kind = MediaKind.Manga }
             }
         }
         Text(
             if (connected) "ANILIST CONNECTED" else "Connect AniList in Settings → Tracking for your list",
-            color = if (connected) RykoCyan else MutedText,
+            color = if (connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.8.sp,
@@ -316,7 +313,7 @@ private fun AniListHomeScreen() {
             MediaSection("Hidden Gems", feed.hiddenGems) { navigator.push(AniListDetailsScreen(it.id, kind.api)) }
         }
         if (error != null) {
-            Text(error.orEmpty(), color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+            Text(error.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
         }
     }
 }
@@ -379,10 +376,10 @@ private fun HomeSkeletonContent(kind: MediaKind) {
 @Composable
 private fun KindChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.clip(RoundedCornerShape(50)).background(if (selected) RykoCyan else Color.Transparent)
+        Modifier.clip(RoundedCornerShape(50)).background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
             .clickable(onClick = onClick).padding(horizontal = 17.dp, vertical = 9.dp),
     ) {
-        Text(label, color = if (selected) Color(0xFF061216) else MutedText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -421,7 +418,7 @@ private fun CurvedCarousel(items: List<MediaCard>, onClick: (MediaCard) -> Unit)
                 alpha = lerp(1f, 0.55f, distance.coerceIn(0f, 2f) / 2f)
                 cameraDistance = 12f * density
             }.aspectRatio(16f / 9f).fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                .background(RykoSurface).clickable { onClick(item) },
+                .background(MaterialTheme.colorScheme.surfaceContainer).clickable { onClick(item) },
         ) {
             AsyncImage(item.banner ?: item.cover, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             // Keep the shade and title on every page, including while it is moving into focus.
@@ -445,10 +442,10 @@ private fun CurvedCarousel(items: List<MediaCard>, onClick: (MediaCard) -> Unit)
 @Composable
 private fun SectionHeading(title: String) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(4.dp).height(23.dp).clip(RoundedCornerShape(4.dp)).background(RykoCyan))
+        Box(Modifier.width(4.dp).height(23.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.primary))
         Text(title, Modifier.padding(start = 10.dp), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.weight(1f))
-        Text("SEE ALL  ›", color = RykoCyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+        Text("SEE ALL  ›", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
     }
 }
 
@@ -457,7 +454,7 @@ private fun MediaSection(title: String, items: List<MediaCard>, showProgress: Bo
     Column(Modifier.fillMaxWidth().padding(top = 25.dp)) {
         SectionHeading(title)
         if (items.isEmpty()) {
-            Text("Nothing to show right now", Modifier.padding(start = 20.dp, top = 12.dp), color = MutedText, fontSize = 12.sp)
+            Text("Nothing to show right now", Modifier.padding(start = 20.dp, top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         } else {
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 13.dp),
@@ -466,7 +463,7 @@ private fun MediaSection(title: String, items: List<MediaCard>, showProgress: Bo
                 Spacer(Modifier.width(8.dp))
                 items.forEach { item ->
                     Column(Modifier.width(112.dp).clickable { onClick(item) }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(Modifier.fillMaxWidth().height(164.dp).clip(RoundedCornerShape(13.dp)).background(RykoSurface)) {
+                        Box(Modifier.fillMaxWidth().height(164.dp).clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.surfaceContainer)) {
                             AsyncImage(item.cover, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                             if (showProgress && item.progress != null) {
                                 Text(
@@ -478,7 +475,7 @@ private fun MediaSection(title: String, items: List<MediaCard>, showProgress: Bo
                             }
                         }
                         Text(item.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp)
-                        item.score?.let { Text("★ $it%", color = RykoCyan, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                        item.score?.let { Text("★ $it%", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                     }
                 }
                 Spacer(Modifier.width(8.dp))
@@ -491,13 +488,13 @@ private fun MediaSection(title: String, items: List<MediaCard>, showProgress: Bo
 private fun AiringTodaySection(items: List<AiringCard>, onClick: (AiringCard) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 28.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(4.dp).height(24.dp).clip(RoundedCornerShape(4.dp)).background(RykoCyan))
+            Box(Modifier.width(4.dp).height(24.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.primary))
             Text("Airing today", Modifier.padding(start = 10.dp), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
-            Text("Schedule  ›", color = RykoCyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("Schedule  ›", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
         if (items.isEmpty()) {
-            Text("No episodes scheduled for today.", Modifier.padding(start = 20.dp, top = 14.dp), color = MutedText, fontSize = 12.sp)
+            Text("No episodes scheduled for today.", Modifier.padding(start = 20.dp, top = 14.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         } else {
             val formatter = remember { DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()) }
             val scrollState = rememberScrollState()
@@ -532,15 +529,15 @@ private fun AiringTodaySection(items: List<AiringCard>, onClick: (AiringCard) ->
                         val y = 23.dp.toPx()
                         val endX = size.width * progress
                         drawLine(Color(0xFF30383A), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 3.dp.toPx())
-                        drawLine(RykoCyan, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(endX, y), 3.dp.toPx())
+                        drawLine(MaterialTheme.colorScheme.primary, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(endX, y), 3.dp.toPx())
                         items.forEachIndexed { index, _ ->
                             val x = (itemWidth * index + itemWidth / 2).toPx()
-                            drawCircle(if (index.toFloat() / (items.size - 1).coerceAtLeast(1) <= progress) RykoCyan else Color(0xFF30383A), 5.dp.toPx(), androidx.compose.ui.geometry.Offset(x, y))
+                            drawCircle(if (index.toFloat() / (items.size - 1).coerceAtLeast(1) <= progress) MaterialTheme.colorScheme.primary else Color(0xFF30383A), 5.dp.toPx(), androidx.compose.ui.geometry.Offset(x, y))
                         }
                     }
                     Box(
                         Modifier.offset(x = (nowX - 27.dp).coerceAtLeast(0.dp), y = 1.dp)
-                            .clip(RoundedCornerShape(50)).background(RykoCyan)
+                            .clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary)
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                     ) {
                         Text("NOW", color = Color(0xFF061216), fontSize = 10.sp, fontWeight = FontWeight.Black)
@@ -553,10 +550,10 @@ private fun AiringTodaySection(items: List<AiringCard>, onClick: (AiringCard) ->
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             val time = LocalDateTime.ofInstant(Instant.ofEpochSecond(slot.airingAt), ZoneId.systemDefault()).format(formatter)
-                            Text(time, color = MutedText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(time, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Box(
                                 Modifier.fillMaxWidth().padding(top = 10.dp).height(210.dp)
-                                    .clip(RoundedCornerShape(20.dp)).background(RykoSurface)
+                                    .clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
                                     .clickable { onClick(slot) },
                             ) {
                                 AsyncImage(slot.media.cover, slot.media.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
