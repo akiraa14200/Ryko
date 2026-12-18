@@ -49,6 +49,13 @@ import androidx.compose.ui.util.lerp
 import cafe.adriel.voyager.navigator.tab.TabOptions
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.util.Tab
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.absoluteValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -67,13 +74,6 @@ import mihon.icons.materialsymbols.rounded.Explore
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-import kotlin.math.absoluteValue
 
 private val RykoBlack = Color(0xFF0A0A0A)
 private val RykoSurface = Color(0xFF17191C)
@@ -147,7 +147,7 @@ private class AniListHomeRepository(private val context: android.content.Context
             put("type", JsonPrimitive(kind.api))
             put("season", JsonPrimitive(season))
             put("year", JsonPrimitive(year))
-            put("userId", userId?.let(::JsonPrimitive) ?: JsonNull)
+            put("userId", userId?.let { JsonPrimitive(it) } ?: JsonNull)
         }
         val body = buildJsonObject {
             put("query", JsonPrimitive(query))
