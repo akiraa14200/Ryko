@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -380,6 +382,16 @@ private fun CurvedCarousel(items: List<MediaCard>, onClick: (MediaCard) -> Unit)
     val count = Int.MAX_VALUE
     val start = count / 2 - count / 2 % items.size
     val pager = rememberPagerState(initialPage = start, pageCount = { count })
+
+    LaunchedEffect(items.size) {
+        if (items.size > 1) {
+            while (true) {
+                delay(4_000)
+                pager.animateScrollToPage(pager.currentPage + 1)
+            }
+        }
+    }
+
     HorizontalPager(
         state = pager,
         contentPadding = PaddingValues(horizontal = 32.dp),
@@ -402,11 +414,20 @@ private fun CurvedCarousel(items: List<MediaCard>, onClick: (MediaCard) -> Unit)
                 .background(RykoSurface).clickable { onClick(item) },
         ) {
             AsyncImage(item.banner ?: item.cover, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            if (distance < 0.5f) {
-                Box(Modifier.fillMaxWidth().height(72.dp).align(Alignment.BottomCenter)
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD000000)))))
-                Text(item.title, Modifier.align(Alignment.BottomStart).padding(16.dp), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            // Keep the shade and title on every page, including while it is moving into focus.
+            Box(
+                Modifier.fillMaxWidth().height(116.dp).align(Alignment.BottomCenter)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000)))),
+            )
+            Text(
+                item.title,
+                Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp, vertical = 14.dp),
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -466,38 +487,87 @@ private fun AiringTodaySection(items: List<AiringCard>, onClick: (AiringCard) ->
             Text("Schedule  ›", color = RykoCyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
         if (items.isEmpty()) {
-            Text("No more episodes scheduled for today.", Modifier.padding(start = 20.dp, top = 14.dp), color = MutedText, fontSize = 12.sp)
+            Text("No episodes scheduled for today.", Modifier.padding(start = 20.dp, top = 14.dp), color = MutedText, fontSize = 12.sp)
         } else {
             val formatter = remember { DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()) }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 13.dp)) {
-                Column(Modifier.width(56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.fillMaxWidth().height(37.dp), contentAlignment = Alignment.Center) {
-                        Canvas(Modifier.fillMaxSize()) {
-                            drawLine(Color(0xFF3A3D42), androidx.compose.ui.geometry.Offset(0f, size.height / 2), androidx.compose.ui.geometry.Offset(size.width, size.height / 2), 1.dp.toPx())
-                        }
-                        Box(Modifier.clip(RoundedCornerShape(50)).background(RykoCyan).padding(horizontal = 9.dp, vertical = 5.dp)) {
-                            Text("NOW", color = Color(0xFF061216), fontSize = 9.sp, fontWeight = FontWeight.Black)
+            val scrollState = rememberScrollState()
+            val density = LocalDensity.current
+            var nowEpoch by remember { mutableStateOf(System.currentTimeMillis() / 1000L) }
+            val itemWidth = 172.dp
+            val totalWidth = itemWidth * items.size
+            val firstTime = items.first().airingAt.toDouble()
+            val lastTime = items.last().airingAt.toDouble()
+            val progress = if (lastTime > firstTime) {
+                ((nowEpoch - firstTime) / (lastTime - firstTime)).toFloat().coerceIn(0f, 1f)
+            } else {
+                if (nowEpoch >= firstTime) 1f else 0f
+            }
+            val nowX = (totalWidth.value * progress).dp.coerceIn(0.dp, (totalWidth - 52.dp).coerceAtLeast(0.dp))
+
+            LaunchedEffect(items) {
+                while (true) {
+                    nowEpoch = System.currentTimeMillis() / 1000L
+                    val target = with(density) { (nowX - 112.dp).coerceAtLeast(0.dp).roundToPx() }
+                    scrollState.animateScrollTo(target)
+                    delay(60_000)
+                }
+            }
+
+            Column(Modifier.fillMaxWidth().horizontalScroll(scrollState)) {
+                Box(Modifier.width(totalWidth).height(42.dp)) {
+                    Canvas(Modifier.fillMaxWidth().height(42.dp)) {
+                        val y = 23.dp.toPx()
+                        val endX = size.width * progress
+                        drawLine(Color(0xFF30383A), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 3.dp.toPx())
+                        drawLine(RykoCyan, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(endX, y), 3.dp.toPx())
+                        items.forEachIndexed { index, _ ->
+                            val x = (itemWidth * index + itemWidth / 2).toPx()
+                            drawCircle(if (index.toFloat() / (items.size - 1).coerceAtLeast(1) <= progress) RykoCyan else Color(0xFF30383A), 5.dp.toPx(), androidx.compose.ui.geometry.Offset(x, y))
                         }
                     }
+                    Box(
+                        Modifier.offset(x = (nowX - 27.dp).coerceAtLeast(0.dp), y = 1.dp)
+                            .clip(RoundedCornerShape(50)).background(RykoCyan)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        Text("NOW", color = Color(0xFF061216), fontSize = 10.sp, fontWeight = FontWeight.Black)
+                    }
                 }
-                items.forEach { slot ->
-                    Column(Modifier.width(160.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        val time = LocalDateTime.ofInstant(Instant.ofEpochSecond(slot.airingAt), ZoneId.systemDefault()).format(formatter)
-                        Text(time, color = MutedText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Box(Modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.Center) {
-                            Canvas(Modifier.fillMaxSize()) {
-                                drawLine(Color(0xFF3A3D42), androidx.compose.ui.geometry.Offset(0f, size.height / 2), androidx.compose.ui.geometry.Offset(size.width, size.height / 2), 1.dp.toPx())
-                                drawCircle(RykoCyan, 4.dp.toPx(), androidx.compose.ui.geometry.Offset(size.width / 2, size.height / 2))
-                            }
-                        }
-                        Box(
-                            Modifier.width(150.dp).height(210.dp).clip(RoundedCornerShape(20.dp))
-                                .background(RykoSurface).clickable { onClick(slot) },
+                Row {
+                    items.forEach { slot ->
+                        Column(
+                            Modifier.width(itemWidth).padding(end = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            AsyncImage(slot.media.cover, slot.media.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                            Box(Modifier.fillMaxWidth().height(68.dp).align(Alignment.BottomCenter)
-                                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF5000000)))))
-                            Text("EP ${slot.episode}", Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 12.dp), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                            val time = LocalDateTime.ofInstant(Instant.ofEpochSecond(slot.airingAt), ZoneId.systemDefault()).format(formatter)
+                            Text(time, color = MutedText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Box(
+                                Modifier.fillMaxWidth().padding(top = 10.dp).height(210.dp)
+                                    .clip(RoundedCornerShape(20.dp)).background(RykoSurface)
+                                    .clickable { onClick(slot) },
+                            ) {
+                                AsyncImage(slot.media.cover, slot.media.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                Box(
+                                    Modifier.fillMaxWidth().height(68.dp).align(Alignment.BottomCenter)
+                                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF5000000)))),
+                                )
+                                Text(
+                                    "EP ${slot.episode}",
+                                    Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 12.dp),
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                            Text(
+                                slot.media.title,
+                                Modifier.fillMaxWidth().padding(top = 8.dp),
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
