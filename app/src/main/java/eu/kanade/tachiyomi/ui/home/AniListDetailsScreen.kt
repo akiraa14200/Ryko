@@ -79,8 +79,8 @@ class AniListDetailsScreen(
             try {
                 media = withContext(Dispatchers.IO) {
                     val query = """
-                        query RykoMediaDetails(${ ' }id: Int!, ${ ' }type: MediaType!) {
-                          Media(id: ${ ' }id, type: ${ ' }type) {
+                        query RykoMediaDetails(${': Int!, ${': MediaType!) {}id: Int!, ${ ' }type: MediaType!) {}type: MediaType!) {}id: Int!, ${ ' }type: MediaType!) {
+                          Media(id: ${', type: ${') {}id, type: ${ ' }type) {}type) {}id, type: ${ ' }type) {
                             id title { english romaji native } coverImage { extraLarge large } bannerImage
                             description(asHtml: false) format status episodes chapters volumes duration
                             season seasonYear startDate { year month day } endDate { year month day }
@@ -221,7 +221,7 @@ class AniListDetailsScreen(
                                 }
                                 DetailHeading("Information")
                                 DetailGrid(
-                                    listOfNotNull(
+                                    listOf(
                                         "Status" to data.string("status"),
                                         "Episodes" to data.int("episodes")?.let { "$it Eps" },
                                         "Chapters" to data.int("chapters")?.let { "$it Chapters" },
@@ -233,8 +233,8 @@ class AniListDetailsScreen(
                                         "Volumes" to data.int("volumes")?.toString(),
                                         "Favourites" to data.int("favourites")?.toString(),
                                     ).mapNotNull { (label, value) -> value?.let { label to it } },
-                                    ),
                                 )
+                                
                                 data.stringList("synonyms").takeIf { it.isNotEmpty() }?.let { DetailCard("Synonyms") { Text(it.joinToString(" · "), color = colors.onSurfaceVariant, fontSize = 13.sp) } }
                                 data.stringList("genres").takeIf { it.isNotEmpty() }?.let { DetailChips("Genres", it) }
                                 data.tagNames().takeIf { it.isNotEmpty() }?.let { DetailChips("Tags", it) }
@@ -251,12 +251,13 @@ class AniListDetailsScreen(
                             }
                             "Stats" -> {
                                 DetailHeading("Statistics")
-                                DetailGrid(listOfNotNull(
+                                DetailGrid(listOf(
                                     "Average score" to data.int("averageScore")?.let { "$it%" },
                                     "Mean score" to data.int("meanScore")?.let { "$it%" },
                                     "Popularity" to data.int("popularity")?.toString(),
                                     "Favourites" to data.int("favourites")?.toString(),
-                                ))
+                                ).mapNotNull { (label, value) -> value?.let { label to it } })
+                            }
                             }
                             else -> DetailCard("Social") {
                                 Text("Community discussions and list activity require an authenticated AniList account. Public metadata remains available without connecting an account.", color = colors.onSurfaceVariant, fontSize = 14.sp)
