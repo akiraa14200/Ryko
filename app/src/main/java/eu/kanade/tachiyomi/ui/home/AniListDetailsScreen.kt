@@ -197,6 +197,48 @@ class AniListDetailsScreen(
                         }
 
                         Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            DetailActionButton("Add to list", "＋", Modifier.weight(1f)) {
+                                openAniList(context, mediaType, mediaId)
+                            }
+                            DetailActionButton("Plan", "▣") {
+                                openAniList(context, mediaType, mediaId)
+                            }
+                        }
+                        data.platformLinks().takeIf { it.isNotEmpty() }?.let { links ->
+                            DetailHeading(if (mediaType == "MANGA") "Read on" else "Watch on")
+                            Row(
+                                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                                    .padding(horizontal = 18.dp),
+                                horizontalArrangement = Arrangement.spacedBy(9.dp),
+                            ) {
+                                links.forEach { link ->
+                                    Surface(
+                                        color = colors.surfaceContainer,
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.clickable {
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent(Intent.ACTION_VIEW, Uri.parse(link.second)),
+                                                )
+                                            }
+                                        },
+                                    ) {
+                                        Row(
+                                            Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                        ) {
+                                            AsyncImage(link.third, link.first, Modifier.size(20.dp), contentScale = ContentScale.Fit)
+                                            Text(link.first, color = colors.onSurface, fontSize = 13.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Row(
                             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
