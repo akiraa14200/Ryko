@@ -52,7 +52,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.util.Screen
-import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
+import eu.kanade.tachiyomi.ui.browse.source.globalsearch.ExtensionSearchDialogScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -228,7 +228,7 @@ class AniListDetailsScreen(
                             }
                             if (mediaType == "MANGA") {
                                 DetailActionButton("Read", "▤", Modifier.weight(1f)) {
-                                    navigator.push(GlobalSearchScreen(searchQuery = data.titleText()))
+                                    navigator.push(ExtensionSearchDialogScreen(searchQuery = data.titleText()))
                                 }
                             } else {
                                 DetailActionButton("Plan", "▣") {
