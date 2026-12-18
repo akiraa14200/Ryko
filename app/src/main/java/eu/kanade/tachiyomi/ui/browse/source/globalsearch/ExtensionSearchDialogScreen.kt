@@ -52,11 +52,7 @@ import androidx.compose.ui.window.DialogProperties
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import eu.kanade.tachiyomi.source.Source
 import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.rounded.ArrowBack
 import mihon.icons.materialsymbols.rounded.Close
-import mihon.icons.materialsymbols.rounded.ChevronRight
-import mihon.icons.materialsymbols.rounded.Language
-import mihon.icons.materialsymbols.rounded.MenuBook
 import mihon.icons.materialsymbols.rounded.Search
 
 /**
@@ -110,7 +106,7 @@ fun ExtensionSearchDialog(
                     ) { showBack ->
                         if (showBack) {
                             IconButton(onClick = { selectedSource = null }) {
-                                Icon(MaterialSymbols.Rounded.ArrowBack, "Back to extensions")
+                                Icon(MaterialSymbols.Rounded.Search, "Back to extensions")
                             }
                         } else {
                             Icon(
@@ -152,7 +148,7 @@ fun ExtensionSearchDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Icon(MaterialSymbols.Rounded.MenuBook, null, tint = colors.primary, modifier = Modifier.size(20.dp))
+                        Icon(MaterialSymbols.Rounded.Search, null, tint = colors.primary, modifier = Modifier.size(20.dp))
                         Text(
                             searchQuery,
                             color = colors.onSurface,
@@ -220,7 +216,7 @@ fun ExtensionSearchDialog(
                                                 title = sourceItem.name,
                                                 subtitle = sourceItem.lang,
                                                 trailing = "$count matches",
-                                                icon = MaterialSymbols.Rounded.Language,
+                                                icon = MaterialSymbols.Rounded.Search,
                                                 onClick = { selectedSource = sourceItem },
                                             )
                                         }
@@ -290,7 +286,7 @@ fun ExtensionSearchDialog(
                                                             )
                                                         }
                                                         Icon(
-                                                            MaterialSymbols.Rounded.ChevronRight,
+                                                            MaterialSymbols.Rounded.Search,
                                                             contentDescription = "Open entry",
                                                             tint = colors.primary,
                                                         )
