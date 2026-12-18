@@ -274,23 +274,23 @@ class AniListDetailsScreen(
                                         ) {
                                             AsyncImage(
                                                 character.imageUrl(),
-                                                character.string("full") ?: "Character",
+                                                character["name"]?.jsonObject?.string("full") ?: "Character",
                                                 Modifier.size(62.dp).clip(RoundedCornerShape(10.dp)),
                                                 contentScale = ContentScale.Crop,
                                             )
                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                Text(character.string("full") ?: "Unknown character", color = colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                Text(character["name"]?.jsonObject?.string("full") ?: "Unknown character", color = colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                                 Text("Character", color = colors.onSurfaceVariant, fontSize = 11.sp)
                                             }
                                             if (actor != null) {
                                                 AsyncImage(
                                                     actor.imageUrl(),
-                                                    actor.string("full") ?: "Voice actor",
+                                                    actor["name"]?.jsonObject?.string("full") ?: "Voice actor",
                                                     Modifier.size(48.dp).clip(RoundedCornerShape(50)),
                                                     contentScale = ContentScale.Crop,
                                                 )
                                                 Column(Modifier.width(105.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                    Text(actor.string("full") ?: "Voice actor", color = colors.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                    Text(actor["name"]?.jsonObject?.string("full") ?: "Voice actor", color = colors.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                                     Text(actor.string("languageV2") ?: "Japanese VA", color = colors.onSurfaceVariant, fontSize = 10.sp)
                                                 }
                                             } else {
@@ -407,9 +407,8 @@ private fun JsonObject.tagNames(): List<String> = runCatching {
 private fun JsonObject.characterEntries(): List<Pair<JsonObject, JsonObject?>> = runCatching {
     this["characters"]?.jsonObject?.get("edges")?.jsonArray?.mapNotNull { edge ->
         val node = edge.jsonObject["node"]?.jsonObject ?: return@mapNotNull null
-        val character = node["name"]?.jsonObject ?: return@mapNotNull null
         val actor = node["voiceActors"]?.jsonArray?.firstOrNull()?.jsonObject
-        character to actor
+        node to actor
     }
 }.getOrNull().orEmpty()
 
