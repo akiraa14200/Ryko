@@ -1,6 +1,9 @@
 // ktlint-disable standard:max-line-length
 package eu.kanade.tachiyomi.ui.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -37,6 +40,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.collect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,6 +86,19 @@ class AniListDetailsScreen(
         var error by remember(mediaId, mediaType) { mutableStateOf<String?>(null) }
         var selectedTab by remember { mutableStateOf("Overview") }
         var synopsisExpanded by remember(mediaId, mediaType) { mutableStateOf(false) }
+        val detailScrollState = rememberScrollState()
+        var headerVisible by remember { mutableStateOf(true) }
+
+        LaunchedEffect(detailScrollState) {
+            var previousOffset = 0
+            snapshotFlow { detailScrollState.value }.collect { offset ->
+                when {
+                    offset > previousOffset + 2 -> headerVisible = false
+                    offset < previousOffset - 2 -> headerVisible = true
+                }
+                previousOffset = offset
+            }
+        }
 
         LaunchedEffect(mediaId, mediaType) {
             loading = true
@@ -149,21 +167,27 @@ class AniListDetailsScreen(
         Column(
             Modifier.fillMaxSize().background(colors.background).windowInsetsPadding(WindowInsets.statusBars).windowInsetsPadding(WindowInsets.navigationBars),
         ) {
-            Row(
-                Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = 16.dp, vertical = 13.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            AnimatedVisibility(
+                visible = headerVisible,
+                enter = fadeIn(),
+                exit = fadeOut(),
             ) {
-                Text("‹", Modifier.clickable { navigator.pop() }.padding(end = 18.dp), color = colors.onSurface, fontSize = 30.sp)
-                Text(
-                    media?.titleText() ?: "Title details",
-                    Modifier.weight(1f),
-                    color = colors.onSurface,
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text("♡", color = colors.onSurface, fontSize = 25.sp)
+                Row(
+                    Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = 16.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("‹", Modifier.clickable { navigator.pop() }.padding(end = 18.dp), color = colors.onSurface, fontSize = 30.sp)
+                    Text(
+                        media?.titleText() ?: "Title details",
+                        Modifier.weight(1f),
+                        color = colors.onSurface,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text("♡", color = colors.onSurface, fontSize = 25.sp)
+                }
             }
 
             when {
@@ -175,31 +199,43 @@ class AniListDetailsScreen(
                 }
                 else -> {
                     val data = media!!
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                        Box(Modifier.fillMaxWidth().height(310.dp)) {
+                    Column(Modifier.fillMaxSize().verticalScroll(detailScrollState)) {
+                        Box(Modifier.fillMaxWidth().height(326.dp).background(colors.background)) {
                             val banner = data.string("bannerImage")
                             AsyncImage(
                                 banner ?: data.coverUrl(),
                                 data.titleText(),
-                                Modifier.fillMaxWidth().height(190.dp).align(Alignment.TopCenter),
+                                Modifier.fillMaxWidth().height(238.dp).align(Alignment.TopCenter),
                                 contentScale = ContentScale.Crop,
                             )
+                            // A short two-stage scrim blends the banner into the app surface without a long dark fade.
                             Box(
-                                Modifier.fillMaxWidth().height(210.dp).align(Alignment.TopCenter).background(
-                                    Brush.verticalGradient(listOf(Color.Transparent, colors.background.copy(alpha = 0.98f))),
+                                Modifier.fillMaxWidth().height(246.dp).align(Alignment.TopCenter).background(
+                                    Brush.verticalGradient(
+                                        0f to Color.Transparent,
+                                        0.48f to colors.background.copy(alpha = 0.18f),
+                                        1f to colors.background,
+                                    ),
+                                ),
+                            )
+                            Box(
+                                Modifier.fillMaxWidth().height(58.dp).align(Alignment.TopCenter).background(
+                                    Brush.verticalGradient(
+                                        listOf(colors.background.copy(alpha = 0.22f), Color.Transparent),
+                                    ),
                                 ),
                             )
                             AsyncImage(
                                 data.coverUrl(),
                                 data.titleText(),
-                                Modifier.align(Alignment.BottomStart).padding(start = 20.dp).width(130.dp).height(190.dp).clip(RoundedCornerShape(15.dp)),
+                                Modifier.align(Alignment.BottomStart).padding(start = 20.dp).width(138.dp).height(204.dp).clip(RoundedCornerShape(15.dp)),
                                 contentScale = ContentScale.Crop,
                             )
                             Column(
-                                Modifier.align(Alignment.BottomEnd).fillMaxWidth(0.60f).padding(start = 8.dp, end = 18.dp, bottom = 10.dp),
+                                Modifier.align(Alignment.BottomEnd).fillMaxWidth(0.57f).padding(start = 10.dp, end = 18.dp, bottom = 14.dp),
                                 verticalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
-                                Text(data.titleText(), color = colors.onBackground, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(data.titleText(), color = colors.onBackground, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 data.string("native")?.let { Text(it, color = colors.onSurfaceVariant, fontSize = 12.sp, maxLines = 1) }
                                 Text(
                                     listOfNotNull(data.string("format"), data.string("season")?.let { "$it ${data.string("seasonYear").orEmpty()}" }, data.int("duration")?.let { "$it min" }).joinToString(" · "),
@@ -291,7 +327,7 @@ class AniListDetailsScreen(
                                         synopsis,
                                         color = colors.onSurfaceVariant,
                                         fontSize = 14.sp,
-                                        lineHeight = 21.sp,
+                                        lineHeight = 22.sp,
                                         maxLines = if (synopsisExpanded) Int.MAX_VALUE else 5,
                                         overflow = TextOverflow.Ellipsis,
                                     )
