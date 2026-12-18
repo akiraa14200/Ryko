@@ -99,7 +99,7 @@ class AniListDetailsScreen(
                             tags { name rank isMediaSpoiler }
                             rankings { rank type context }
                             trailer { id site thumbnail }
-                            characters(perPage: 20) { edges { role node { name { full } image { large } voiceActors { name { full } image { large } languageV2 } } } }
+                            characters(perPage: 20, sort: ROLE) { edges { role node { name { full } image { large } } voiceActors(language: JAPANESE, sort: LANGUAGE) { name { full } image { large } languageV2 } } }
                             relations { edges { relationType node { id title { english romaji } coverImage { large } } } }
                             recommendations(perPage: 8) { nodes { mediaRecommendation { id title { english romaji } coverImage { large } } } }
                           }
@@ -533,8 +533,9 @@ private fun JsonObject.platformLinks(mediaType: String): List<Triple<String, Str
 
 private fun JsonObject.characterEntries(): List<Pair<JsonObject, JsonObject?>> = runCatching {
     this["characters"]?.jsonObject?.get("edges")?.jsonArray?.mapNotNull { edge ->
-        val node = edge.jsonObject["node"]?.jsonObject ?: return@mapNotNull null
-        val actor = node["voiceActors"]?.jsonArray?.firstOrNull()?.jsonObject
+        val edgeObject = edge.jsonObject
+        val node = edgeObject["node"]?.jsonObject ?: return@mapNotNull null
+        val actor = edgeObject["voiceActors"]?.jsonArray?.firstOrNull()?.jsonObject
         node to actor
     }
 }.getOrNull().orEmpty()
