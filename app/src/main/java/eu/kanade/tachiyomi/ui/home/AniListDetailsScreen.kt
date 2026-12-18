@@ -12,9 +12,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -72,6 +77,7 @@ class AniListDetailsScreen(
         var loading by remember(mediaId, mediaType) { mutableStateOf(true) }
         var error by remember(mediaId, mediaType) { mutableStateOf<String?>(null) }
         var selectedTab by remember { mutableStateOf("Overview") }
+        var synopsisExpanded by remember(mediaId, mediaType) { mutableStateOf(false) }
 
         LaunchedEffect(mediaId, mediaType) {
             loading = true
@@ -89,7 +95,7 @@ class AniListDetailsScreen(
                             tags { name rank isMediaSpoiler }
                             rankings { rank type context }
                             trailer { id site thumbnail }
-                            characters(perPage: 12, sort: ROLE) { edges { role node { name { full } } } }
+                            characters(perPage: 20, sort: ROLE) { edges { role node { name { full } image { large } voiceActors(language: JAPANESE, sort: LANGUAGE) { name { full } image { large } languageV2 } } } }
                             relations { edges { relationType(version: 2) node { id title { english romaji } coverImage { large } } } }
                             recommendations(perPage: 8) { nodes { mediaRecommendation { id title { english romaji } coverImage { large } } } }
                           }
@@ -125,7 +131,7 @@ class AniListDetailsScreen(
 
         val colors = MaterialTheme.colorScheme
         Column(
-            Modifier.fillMaxSize().background(colors.background),
+            Modifier.fillMaxSize().background(colors.background).windowInsetsPadding(WindowInsets.statusBars).windowInsetsPadding(WindowInsets.navigationBars),
         ) {
             Row(
                 Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = 16.dp, vertical = 13.dp),
@@ -154,40 +160,37 @@ class AniListDetailsScreen(
                 else -> {
                     val data = media!!
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                        Box(Modifier.fillMaxWidth().height(230.dp)) {
+                        Box(Modifier.fillMaxWidth().height(310.dp)) {
                             val banner = data.string("bannerImage")
                             AsyncImage(
                                 banner ?: data.coverUrl(),
                                 data.titleText(),
-                                Modifier.fillMaxSize(),
+                                Modifier.fillMaxWidth().height(190.dp).align(Alignment.TopCenter),
                                 contentScale = ContentScale.Crop,
                             )
                             Box(
-                                Modifier.fillMaxSize().background(
+                                Modifier.fillMaxWidth().height(210.dp).align(Alignment.TopCenter).background(
                                     Brush.verticalGradient(listOf(Color.Transparent, colors.background.copy(alpha = 0.98f))),
                                 ),
                             )
-                            Row(
-                                Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.Bottom,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            AsyncImage(
+                                data.coverUrl(),
+                                data.titleText(),
+                                Modifier.align(Alignment.BottomStart).padding(start = 20.dp).width(130.dp).height(190.dp).clip(RoundedCornerShape(15.dp)),
+                                contentScale = ContentScale.Crop,
+                            )
+                            Column(
+                                Modifier.align(Alignment.BottomEnd).fillMaxWidth(0.60f).padding(start = 8.dp, end = 18.dp, bottom = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
-                                AsyncImage(
-                                    data.coverUrl(),
-                                    data.titleText(),
-                                    Modifier.width(112.dp).height(158.dp).clip(RoundedCornerShape(15.dp)),
-                                    contentScale = ContentScale.Crop,
+                                Text(data.titleText(), color = colors.onBackground, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                data.string("native")?.let { Text(it, color = colors.onSurfaceVariant, fontSize = 12.sp, maxLines = 1) }
+                                Text(
+                                    listOfNotNull(data.string("format"), data.string("season")?.let { "$it ${data.string("seasonYear").orEmpty()}" }, data.int("duration")?.let { "$it min" }).joinToString(" · "),
+                                    color = colors.onSurfaceVariant,
+                                    fontSize = 11.sp,
                                 )
-                                Column(Modifier.weight(1f).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text(data.titleText(), color = colors.onBackground, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                    data.string("native")?.let { Text(it, color = colors.onSurfaceVariant, fontSize = 12.sp, maxLines = 1) }
-                                    Text(
-                                        listOfNotNull(data.string("format"), data.string("season")?.let { "$it ${data.string("seasonYear").orEmpty()}" }, data.int("duration")?.let { "$it min" }).joinToString(" · "),
-                                        color = colors.onSurfaceVariant,
-                                        fontSize = 11.sp,
-                                    )
-                                    Text("★ ${data.int("averageScore")?.div(10.0) ?: "—"}  ·  ${data.int("popularity")?.let { "#$it popular" } ?: "AniList"}", color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                }
+                                Text("★ ${data.int("averageScore")?.div(10.0) ?: "—"}  ·  ${data.int("popularity")?.let { "#$it popular" } ?: "AniList"}", color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
 
@@ -216,7 +219,22 @@ class AniListDetailsScreen(
                             "Overview" -> {
                                 data.string("description")?.let { description ->
                                     DetailCard("SYNOPSIS") {
-                                        Text(description.replace(Regex("<[^>]*>"), "").replace("&amp;", "&").replace("&quot;", "\""), color = colors.onSurfaceVariant, fontSize = 14.sp, lineHeight = 21.sp)
+                                        val synopsis = description.replace(Regex("<[^>]*>"), "").replace("&amp;", "&").replace("&quot;", "\"")
+                                    Text(
+                                        synopsis,
+                                        color = colors.onSurfaceVariant,
+                                        fontSize = 14.sp,
+                                        lineHeight = 21.sp,
+                                        maxLines = if (synopsisExpanded) Int.MAX_VALUE else 5,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        if (synopsisExpanded) "Read less  ⌃" else "Read more  ⌄",
+                                        Modifier.clickable { synopsisExpanded = !synopsisExpanded }.padding(top = 2.dp),
+                                        color = colors.primary,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp,
+                                    )
                                     }
                                 }
                                 DetailHeading("Information")
@@ -243,9 +261,42 @@ class AniListDetailsScreen(
                             }
                             "Cast" -> {
                                 DetailHeading("Characters")
-                                data.characterNames().forEach { name ->
-                                    Surface(color = colors.surfaceContainer, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp)) {
-                                        Text(name, Modifier.padding(14.dp), color = colors.onSurface, fontSize = 14.sp)
+                                data.characterEntries().forEach { (character, actor) ->
+                                    Surface(
+                                        color = colors.surfaceContainer,
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 5.dp),
+                                    ) {
+                                        Row(
+                                            Modifier.padding(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            AsyncImage(
+                                                character.imageUrl(),
+                                                character.string("full") ?: "Character",
+                                                Modifier.size(62.dp).clip(RoundedCornerShape(10.dp)),
+                                                contentScale = ContentScale.Crop,
+                                            )
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                Text(character.string("full") ?: "Unknown character", color = colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                Text("Character", color = colors.onSurfaceVariant, fontSize = 11.sp)
+                                            }
+                                            if (actor != null) {
+                                                AsyncImage(
+                                                    actor.imageUrl(),
+                                                    actor.string("full") ?: "Voice actor",
+                                                    Modifier.size(48.dp).clip(RoundedCornerShape(50)),
+                                                    contentScale = ContentScale.Crop,
+                                                )
+                                                Column(Modifier.width(105.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text(actor.string("full") ?: "Voice actor", color = colors.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                    Text(actor.string("languageV2") ?: "Japanese VA", color = colors.onSurfaceVariant, fontSize = 10.sp)
+                                                }
+                                            } else {
+                                                Text("Voice actor unavailable", color = colors.onSurfaceVariant, fontSize = 10.sp)
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -353,6 +404,19 @@ private fun JsonObject.dateRange(): String? = runCatching {
 private fun JsonObject.tagNames(): List<String> = runCatching {
     this["tags"]?.jsonArray?.mapNotNull { it.jsonObject["name"]?.jsonPrimitive?.contentOrNull }
 }.getOrNull().orEmpty()
+private fun JsonObject.characterEntries(): List<Pair<JsonObject, JsonObject?>> = runCatching {
+    this["characters"]?.jsonObject?.get("edges")?.jsonArray?.mapNotNull { edge ->
+        val node = edge.jsonObject["node"]?.jsonObject ?: return@mapNotNull null
+        val character = node["name"]?.jsonObject ?: return@mapNotNull null
+        val actor = node["voiceActors"]?.jsonArray?.firstOrNull()?.jsonObject
+        character to actor
+    }
+}.getOrNull().orEmpty()
+
+private fun JsonObject.imageUrl(): String? = runCatching {
+    this["image"]?.jsonObject?.get("large")?.jsonPrimitive?.contentOrNull
+}.getOrNull()
+
 private fun JsonObject.characterNames(): List<String> = runCatching {
     this["characters"]?.jsonObject?.get("edges")?.jsonArray?.mapNotNull { it.jsonObject["node"]?.jsonObject?.get("name")?.jsonObject?.get("full")?.jsonPrimitive?.contentOrNull }
 }.getOrNull().orEmpty()
