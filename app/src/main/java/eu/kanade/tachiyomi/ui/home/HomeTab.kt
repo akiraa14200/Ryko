@@ -2,10 +2,7 @@ package eu.kanade.tachiyomi.ui.home
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -318,11 +315,16 @@ private fun AniListHomeScreen() {
 
 @Composable
 private fun HomeSkeletonContent(kind: MediaKind) {
-    val transition = rememberInfiniteTransition(label = "homeSkeleton")
-    val alpha by transition.animateFloat(
-        initialValue = 0.28f,
-        targetValue = 0.62f,
-        animationSpec = infiniteRepeatable(tween(850), repeatMode = RepeatMode.Reverse),
+    var pulse by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            pulse = !pulse
+            delay(850)
+        }
+    }
+    val alpha by animateFloatAsState(
+        targetValue = if (pulse) 0.62f else 0.28f,
+        animationSpec = tween(850),
         label = "skeletonAlpha",
     )
     val skeletonColor = Color.White.copy(alpha = alpha)
