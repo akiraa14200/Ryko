@@ -1,0 +1,370 @@
+package eu.kanade.tachiyomi.ui.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.currentOrThrow
+import coil3.compose.AsyncImage
+import eu.kanade.presentation.util.Screen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import mihon.app.di.appGraph
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+
+class AniListDetailsScreen(
+    private val mediaId: Int,
+    private val mediaType: String,
+) : Screen() {
+    @Composable
+    override fun Content() {
+        val context = LocalContext.current
+        val navigator = LocalNavigator.currentOrThrow
+        var media by remember(mediaId, mediaType) { mutableStateOf<JsonObject?>(null) }
+        var loading by remember(mediaId, mediaType) { mutableStateOf(true) }
+        var error by remember(mediaId, mediaType) { mutableStateOf<String?>(null) }
+        var selectedTab by remember { mutableStateOf("Overview") }
+
+        LaunchedEffect(mediaId, mediaType) {
+            loading = true
+            error = null
+            try {
+                media = withContext(Dispatchers.IO) {
+                    val query = """
+                        query RykoMediaDetails($id: Int!, $type: MediaType!) {
+                          Media(id: $id, type: $type) {
+                            id title { english romaji native } coverImage { extraLarge large } bannerImage
+                            description(asHtml: false) format status episodes chapters volumes duration
+                            season seasonYear startDate { year month day } endDate { year month day }
+                            averageScore meanScore popularity favourites source genres synonyms
+                            studios(isMain: true) { nodes { name } }
+                            tags { name rank isMediaSpoiler }
+                            rankings { rank type context }
+                            trailer { id site thumbnail }
+                            characters(perPage: 12, sort: ROLE) { edges { role node { name { full } } } }
+                            relations { edges { relationType(version: 2) node { id title { english romaji } coverImage { large } } } }
+                            recommendations(perPage: 8) { nodes { mediaRecommendation { id title { english romaji } coverImage { large } } } }
+                          }
+                        }
+                    """.trimIndent()
+                    val variables = buildJsonObject {
+                        put("id", JsonPrimitive(mediaId))
+                        put("type", JsonPrimitive(mediaType))
+                    }
+                    val body = buildJsonObject {
+                        put("query", JsonPrimitive(query))
+                        put("variables", variables)
+                    }
+                    val request = Request.Builder()
+                        .url("https://graphql.anilist.co")
+                        .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                        .header("Accept", "application/json")
+                        .build()
+                    context.appGraph.networkHelper.client.newCall(request).execute().use { response ->
+                        val text = response.body?.string().orEmpty()
+                        if (!response.isSuccessful) error("AniList request failed (${response.code})")
+                        val root = Json { ignoreUnknownKeys = true }.parseToJsonElement(text).jsonObject
+                        root["data"]?.jsonObject?.get("Media")?.jsonObject
+                            ?: error("AniList did not return this title")
+                    }
+                }
+            } catch (e: Exception) {
+                error = e.message ?: "Unable to load title details"
+            } finally {
+                loading = false
+            }
+        }
+
+        val colors = MaterialTheme.colorScheme
+        Column(
+            Modifier.fillMaxSize().background(colors.background),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = 16.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("‹", Modifier.clickable { navigator.pop() }.padding(end = 18.dp), color = colors.onSurface, fontSize = 30.sp)
+                Text(
+                    media?.titleText() ?: "Title details",
+                    Modifier.weight(1f),
+                    color = colors.onSurface,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text("♡", color = colors.onSurface, fontSize = 25.sp)
+            }
+
+            when {
+                loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = colors.primary)
+                }
+                media == null -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                    Text(error ?: "Unable to load details", color = colors.error)
+                }
+                else -> {
+                    val data = media!!
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        Box(Modifier.fillMaxWidth().height(230.dp)) {
+                            val banner = data.string("bannerImage")
+                            AsyncImage(
+                                banner ?: data.coverUrl(),
+                                data.titleText(),
+                                Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop,
+                            )
+                            Box(
+                                Modifier.fillMaxSize().background(
+                                    Brush.verticalGradient(listOf(Color.Transparent, colors.background.copy(alpha = 0.98f))),
+                                ),
+                            )
+                            Row(
+                                Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                AsyncImage(
+                                    data.coverUrl(),
+                                    data.titleText(),
+                                    Modifier.width(112.dp).height(158.dp).clip(RoundedCornerShape(15.dp)),
+                                    contentScale = ContentScale.Crop,
+                                )
+                                Column(Modifier.weight(1f).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text(data.titleText(), color = colors.onBackground, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                    data.string("native")?.let { Text(it, color = colors.onSurfaceVariant, fontSize = 12.sp, maxLines = 1) }
+                                    Text(
+                                        listOfNotNull(data.string("format"), data.string("season")?.let { "$it ${data.string("seasonYear").orEmpty()}" }, data.int("duration")?.let { "$it min" }).joinToString(" · "),
+                                        color = colors.onSurfaceVariant,
+                                        fontSize = 11.sp,
+                                    )
+                                    Text("★ ${data.int("averageScore")?.div(10.0) ?: "—"}  ·  ${data.int("popularity")?.let { "#$it popular" } ?: "AniList"}", color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            listOf("Overview", "Cast", "Stats", "Social").forEach { tab ->
+                                Surface(
+                                    color = if (selectedTab == tab) colors.primaryContainer else colors.surfaceContainer,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.clickable { selectedTab = tab },
+                                ) {
+                                    Text(
+                                        tab,
+                                        Modifier.padding(horizontal = 17.dp, vertical = 11.dp),
+                                        color = if (selectedTab == tab) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp,
+                                    )
+                                }
+                            }
+                        }
+
+                        when (selectedTab) {
+                            "Overview" -> {
+                                data.string("description")?.let { description ->
+                                    DetailCard("SYNOPSIS") {
+                                        Text(description.replace(Regex("<[^>]*>"), "").replace("&amp;", "&").replace("&quot;", "\""), color = colors.onSurfaceVariant, fontSize = 14.sp, lineHeight = 21.sp)
+                                    }
+                                }
+                                DetailHeading("Information")
+                                DetailGrid(
+                                    listOfNotNull(
+                                        "Status" to data.string("status"),
+                                        "Episodes" to data.int("episodes")?.let { "$it Eps" },
+                                        "Chapters" to data.int("chapters")?.let { "$it Chapters" },
+                                        "Duration" to data.int("duration")?.let { "$it mins" },
+                                        "Season" to data.string("season")?.let { "$it ${data.string("seasonYear").orEmpty()}" },
+                                        "Aired" to data.dateRange(),
+                                        "Source" to data.string("source"),
+                                        "Studio" to data.studioNames(),
+                                        "Volumes" to data.int("volumes")?.toString(),
+                                        "Favourites" to data.int("favourites")?.toString(),
+                                    ),
+                                )
+                                data.stringList("synonyms").takeIf { it.isNotEmpty() }?.let { DetailCard("Synonyms") { Text(it.joinToString(" · "), color = colors.onSurfaceVariant, fontSize = 13.sp) } }
+                                data.stringList("genres").takeIf { it.isNotEmpty() }?.let { DetailChips("Genres", it) }
+                                data.tagNames().takeIf { it.isNotEmpty() }?.let { DetailChips("Tags", it) }
+                                data.relationTitles().takeIf { it.isNotEmpty() }?.let { DetailChips("Related titles", it) }
+                                data.recommendationTitles().takeIf { it.isNotEmpty() }?.let { DetailChips("Recommendations", it) }
+                            }
+                            "Cast" -> {
+                                DetailHeading("Characters")
+                                data.characterNames().forEach { name ->
+                                    Surface(color = colors.surfaceContainer, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp)) {
+                                        Text(name, Modifier.padding(14.dp), color = colors.onSurface, fontSize = 14.sp)
+                                    }
+                                }
+                            }
+                            "Stats" -> {
+                                DetailHeading("Statistics")
+                                DetailGrid(listOfNotNull(
+                                    "Average score" to data.int("averageScore")?.let { "$it%" },
+                                    "Mean score" to data.int("meanScore")?.let { "$it%" },
+                                    "Popularity" to data.int("popularity")?.toString(),
+                                    "Favourites" to data.int("favourites")?.toString(),
+                                ))
+                            }
+                            else -> DetailCard("Social") {
+                                Text("Community discussions and list activity require an authenticated AniList account. Public metadata remains available without connecting an account.", color = colors.onSurfaceVariant, fontSize = 14.sp)
+                            }
+                        }
+                        Spacer(Modifier.height(28.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailHeading(title: String) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(4.dp).height(24.dp).clip(RoundedCornerShape(4.dp)).background(colors.primary))
+        Text(title, Modifier.padding(start = 10.dp), color = colors.onBackground, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun DetailCard(title: String, content: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp).clip(RoundedCornerShape(18.dp)).background(colors.surfaceContainer).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(title, color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        content()
+    }
+}
+
+@Composable
+private fun DetailGrid(items: List<Pair<String, String>>) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { (label, value) ->
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(colors.surfaceContainer).padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(label, color = colors.onSurfaceVariant, fontSize = 11.sp)
+                        Text(value, color = colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailChips(title: String, values: List<String>) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(title, color = colors.onBackground, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            values.forEach { value ->
+                Surface(color = colors.surfaceContainer, shape = RoundedCornerShape(50)) {
+                    Text(value, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = colors.onSurface, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+private fun JsonObject.string(key: String): String? = runCatching { this[key]?.jsonPrimitive?.contentOrNull }.getOrNull()?.takeIf { it.isNotBlank() }
+private fun JsonObject.int(key: String): Int? = string(key)?.toIntOrNull()
+private fun JsonObject.titleText(): String {
+    val title = runCatching { this["title"]?.jsonObject }.getOrNull()
+    return title?.get("english")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        ?: title?.get("romaji")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        ?: title?.get("native")?.jsonPrimitive?.contentOrNull
+        ?: "Untitled"
+}
+private fun JsonObject.coverUrl(): String? = runCatching {
+    this["coverImage"]?.jsonObject?.get("extraLarge")?.jsonPrimitive?.contentOrNull
+        ?: this["coverImage"]?.jsonObject?.get("large")?.jsonPrimitive?.contentOrNull
+}.getOrNull()
+private fun JsonObject.stringList(key: String): List<String> = runCatching {
+    this[key]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }
+}.getOrNull().orEmpty()
+private fun JsonObject.studioNames(): String? = runCatching {
+    this["studios"]?.jsonObject?.get("nodes")?.jsonArray?.mapNotNull { it.jsonObject["name"]?.jsonPrimitive?.contentOrNull }?.joinToString()
+}.getOrNull()?.takeIf { it.isNotBlank() }
+private fun JsonObject.dateRange(): String? = runCatching {
+    fun date(key: String): String? {
+        val obj = this[key]?.jsonObject ?: return null
+        val year = obj["year"]?.jsonPrimitive?.contentOrNull ?: return null
+        val month = obj["month"]?.jsonPrimitive?.contentOrNull ?: return null
+        val day = obj["day"]?.jsonPrimitive?.contentOrNull ?: return null
+        return "$year-${month.padStart(2, '0')}-${day.padStart(2, '0')}"
+    }
+    listOfNotNull(date("startDate"), date("endDate")).joinToString(" – ").takeIf { it.isNotBlank() }
+}.getOrNull()
+private fun JsonObject.tagNames(): List<String> = runCatching {
+    this["tags"]?.jsonArray?.mapNotNull { it.jsonObject["name"]?.jsonPrimitive?.contentOrNull }
+}.getOrNull().orEmpty()
+private fun JsonObject.characterNames(): List<String> = runCatching {
+    this["characters"]?.jsonObject?.get("edges")?.jsonArray?.mapNotNull { it.jsonObject["node"]?.jsonObject?.get("name")?.jsonObject?.get("full")?.jsonPrimitive?.contentOrNull }
+}.getOrNull().orEmpty()
+private fun JsonObject.relationTitles(): List<String> = runCatching {
+    this["relations"]?.jsonObject?.get("edges")?.jsonArray?.mapNotNull { edge ->
+        val node = edge.jsonObject["node"]?.jsonObject ?: return@mapNotNull null
+        node["title"]?.jsonObject?.get("english")?.jsonPrimitive?.contentOrNull
+            ?: node["title"]?.jsonObject?.get("romaji")?.jsonPrimitive?.contentOrNull
+    }
+}.getOrNull().orEmpty()
+private fun JsonObject.recommendationTitles(): List<String> = runCatching {
+    this["recommendations"]?.jsonObject?.get("nodes")?.jsonArray?.mapNotNull { item ->
+        val title = item.jsonObject["mediaRecommendation"]?.jsonObject?.get("title")?.jsonObject ?: return@mapNotNull null
+        title["english"]?.jsonPrimitive?.contentOrNull ?: title["romaji"]?.jsonPrimitive?.contentOrNull
+    }
+}.getOrNull().orEmpty()
