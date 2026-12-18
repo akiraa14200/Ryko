@@ -52,7 +52,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.util.Screen
-import eu.kanade.tachiyomi.ui.browse.source.globalsearch.ExtensionSearchDialogScreen
+import eu.kanade.tachiyomi.ui.browse.source.globalsearch.ExtensionSearchDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -82,6 +82,7 @@ class AniListDetailsScreen(
         var error by remember(mediaId, mediaType) { mutableStateOf<String?>(null) }
         var selectedTab by remember { mutableStateOf("Overview") }
         var synopsisExpanded by remember(mediaId, mediaType) { mutableStateOf(false) }
+        var showExtensionPicker by remember(mediaId, mediaType) { mutableStateOf(false) }
         val detailScrollState = rememberScrollState()
 
         LaunchedEffect(mediaId, mediaType) {
@@ -228,7 +229,7 @@ class AniListDetailsScreen(
                             }
                             if (mediaType == "MANGA") {
                                 DetailActionButton("Read", "▤", Modifier.weight(1f)) {
-                                    navigator.push(ExtensionSearchDialogScreen(searchQuery = data.titleText()))
+                                    showExtensionPicker = true
                                 }
                             } else {
                                 DetailActionButton("Plan", "▣") {
@@ -415,6 +416,16 @@ class AniListDetailsScreen(
                     }
                 }
             }
+        }
+        if (showExtensionPicker && mediaType == "MANGA" && media != null) {
+            ExtensionSearchDialog(
+                searchQuery = media!!.titleText(),
+                onDismiss = { showExtensionPicker = false },
+                onOpenManga = { manga ->
+                    showExtensionPicker = false
+                    navigator.push(eu.kanade.tachiyomi.ui.manga.MangaScreen(manga.id, true))
+                },
+            )
         }
     }
 }
