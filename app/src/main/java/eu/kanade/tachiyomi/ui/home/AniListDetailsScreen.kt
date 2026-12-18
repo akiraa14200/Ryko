@@ -1,9 +1,6 @@
 // ktlint-disable standard:max-line-length
 package eu.kanade.tachiyomi.ui.home
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -40,8 +37,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.collect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +52,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -87,18 +83,6 @@ class AniListDetailsScreen(
         var selectedTab by remember { mutableStateOf("Overview") }
         var synopsisExpanded by remember(mediaId, mediaType) { mutableStateOf(false) }
         val detailScrollState = rememberScrollState()
-        var headerVisible by remember { mutableStateOf(true) }
-
-        LaunchedEffect(detailScrollState) {
-            var previousOffset = 0
-            snapshotFlow { detailScrollState.value }.collect { offset ->
-                when {
-                    offset > previousOffset + 2 -> headerVisible = false
-                    offset < previousOffset - 2 -> headerVisible = true
-                }
-                previousOffset = offset
-            }
-        }
 
         LaunchedEffect(mediaId, mediaType) {
             loading = true
@@ -167,29 +151,6 @@ class AniListDetailsScreen(
         Column(
             Modifier.fillMaxSize().background(colors.background).windowInsetsPadding(WindowInsets.statusBars).windowInsetsPadding(WindowInsets.navigationBars),
         ) {
-            AnimatedVisibility(
-                visible = headerVisible,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = 16.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("‹", Modifier.clickable { navigator.pop() }.padding(end = 18.dp), color = colors.onSurface, fontSize = 30.sp)
-                    Text(
-                        media?.titleText() ?: "Title details",
-                        Modifier.weight(1f),
-                        color = colors.onSurface,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text("♡", color = colors.onSurface, fontSize = 25.sp)
-                }
-            }
-
             when {
                 loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = colors.primary)
@@ -200,7 +161,7 @@ class AniListDetailsScreen(
                 else -> {
                     val data = media!!
                     Column(Modifier.fillMaxSize().verticalScroll(detailScrollState)) {
-                        Box(Modifier.fillMaxWidth().height(326.dp).background(colors.background)) {
+                        Box(Modifier.fillMaxWidth().height(390.dp).background(colors.background)) {
                             val banner = data.string("bannerImage")
                             AsyncImage(
                                 banner ?: data.coverUrl(),
@@ -208,23 +169,26 @@ class AniListDetailsScreen(
                                 Modifier.fillMaxWidth().height(238.dp).align(Alignment.TopCenter),
                                 contentScale = ContentScale.Crop,
                             )
-                            // A short two-stage scrim blends the banner into the app surface without a long dark fade.
+                            // Blend the lower edge quickly into the native app background.
                             Box(
                                 Modifier.fillMaxWidth().height(246.dp).align(Alignment.TopCenter).background(
                                     Brush.verticalGradient(
                                         0f to Color.Transparent,
-                                        0.48f to colors.background.copy(alpha = 0.18f),
+                                        0.55f to colors.background.copy(alpha = 0.12f),
                                         1f to colors.background,
                                     ),
                                 ),
                             )
-                            Box(
-                                Modifier.fillMaxWidth().height(58.dp).align(Alignment.TopCenter).background(
-                                    Brush.verticalGradient(
-                                        listOf(colors.background.copy(alpha = 0.22f), Color.Transparent),
-                                    ),
-                                ),
-                            )
+                            Surface(
+                                modifier = Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 12.dp)
+                                    .size(42.dp).clickable { navigator.pop() },
+                                color = colors.surface.copy(alpha = 0.78f),
+                                shape = RoundedCornerShape(50),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("‹", color = colors.onSurface, fontSize = 31.sp)
+                                }
+                            }
                             AsyncImage(
                                 data.coverUrl(),
                                 data.titleText(),
@@ -232,10 +196,19 @@ class AniListDetailsScreen(
                                 contentScale = ContentScale.Crop,
                             )
                             Column(
-                                Modifier.align(Alignment.BottomEnd).fillMaxWidth(0.57f).padding(start = 10.dp, end = 18.dp, bottom = 14.dp),
-                                verticalArrangement = Arrangement.spacedBy(5.dp),
+                                Modifier.align(Alignment.BottomEnd).fillMaxWidth(0.57f).height(204.dp)
+                                    .padding(start = 10.dp, end = 18.dp, bottom = 12.dp),
+                                verticalArrangement = Arrangement.Bottom,
                             ) {
-                                Text(data.titleText(), color = colors.onBackground, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    data.titleText(),
+                                    color = colors.onBackground,
+                                    fontSize = 21.sp,
+                                    lineHeight = 24.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                                 data.string("native")?.let { Text(it, color = colors.onSurfaceVariant, fontSize = 12.sp, maxLines = 1) }
                                 Text(
                                     listOfNotNull(data.string("format"), data.string("season")?.let { "$it ${data.string("seasonYear").orEmpty()}" }, data.int("duration")?.let { "$it min" }).joinToString(" · "),
@@ -253,8 +226,14 @@ class AniListDetailsScreen(
                             DetailActionButton("Add to list", "＋", Modifier.weight(1f)) {
                                 openAniList(context, mediaType, mediaId)
                             }
-                            DetailActionButton("Plan", "▣") {
-                                openAniList(context, mediaType, mediaId)
+                            if (mediaType == "MANGA") {
+                                DetailActionButton("Read", "▤", Modifier.weight(1f)) {
+                                    navigator.push(GlobalSearchScreen(searchQuery = data.titleText()))
+                                }
+                            } else {
+                                DetailActionButton("Plan", "▣") {
+                                    openAniList(context, mediaType, mediaId)
+                                }
                             }
                         }
                         data.platformLinks(mediaType).takeIf { it.isNotEmpty() }?.let { links ->
