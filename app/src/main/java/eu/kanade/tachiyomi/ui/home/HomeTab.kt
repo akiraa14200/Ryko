@@ -502,15 +502,18 @@ private fun AiringTodaySection(items: List<AiringCard>, onClick: (AiringCard) ->
             } else {
                 if (nowEpoch >= firstTime) 1f else 0f
             }
-            val nowX = (totalWidth.value * progress).dp.coerceIn(0.dp, (totalWidth - 52.dp).coerceAtLeast(0.dp))
+            val nowX = (if (items.size > 1) 86.dp + (totalWidth - 172.dp) * progress else 86.dp)
+                .coerceIn(0.dp, (totalWidth - 52.dp).coerceAtLeast(0.dp))
 
-            LaunchedEffect(items) {
+            LaunchedEffect(Unit) {
                 while (true) {
                     nowEpoch = System.currentTimeMillis() / 1000L
-                    val target = with(density) { (nowX - 112.dp).coerceAtLeast(0.dp).roundToPx() }
-                    scrollState.animateScrollTo(target)
                     delay(60_000)
                 }
+            }
+            LaunchedEffect(items, nowX) {
+                val target = with(density) { (nowX - 112.dp).coerceAtLeast(0.dp).roundToPx() }
+                scrollState.animateScrollTo(target)
             }
 
             Column(Modifier.fillMaxWidth().horizontalScroll(scrollState)) {
