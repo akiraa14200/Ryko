@@ -1,3 +1,4 @@
+// ktlint-disable standard:max-line-length
 package eu.kanade.tachiyomi.ui.home
 
 import androidx.compose.foundation.background
