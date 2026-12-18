@@ -258,7 +258,6 @@ class AniListDetailsScreen(
                                     "Favourites" to data.int("favourites")?.toString(),
                                 ).mapNotNull { (label, value) -> value?.let { label to it } })
                             }
-                            }
                             else -> DetailCard("Social") {
                                 Text("Community discussions and list activity require an authenticated AniList account. Public metadata remains available without connecting an account.", color = colors.onSurfaceVariant, fontSize = 14.sp)
                             }
