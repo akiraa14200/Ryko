@@ -79,8 +79,8 @@ class AniListDetailsScreen(
             try {
                 media = withContext(Dispatchers.IO) {
                     val query = """
-                        query RykoMediaDetails($id: Int!, $type: MediaType!) {
-                          Media(id: $id, type: $type) {
+                        query RykoMediaDetails(${ ' }id: Int!, ${ ' }type: MediaType!) {
+                          Media(id: ${ ' }id, type: ${ ' }type) {
                             id title { english romaji native } coverImage { extraLarge large } bannerImage
                             description(asHtml: false) format status episodes chapters volumes duration
                             season seasonYear startDate { year month day } endDate { year month day }
@@ -232,6 +232,7 @@ class AniListDetailsScreen(
                                         "Studio" to data.studioNames(),
                                         "Volumes" to data.int("volumes")?.toString(),
                                         "Favourites" to data.int("favourites")?.toString(),
+                                    ).mapNotNull { (label, value) -> value?.let { label to it } },
                                     ),
                                 )
                                 data.stringList("synonyms").takeIf { it.isNotEmpty() }?.let { DetailCard("Synonyms") { Text(it.joinToString(" · "), color = colors.onSurfaceVariant, fontSize = 13.sp) } }
