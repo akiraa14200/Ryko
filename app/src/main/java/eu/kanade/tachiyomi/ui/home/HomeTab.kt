@@ -132,7 +132,7 @@ private class AniListHomeRepository(private val context: android.content.Context
     suspend fun load(kind: MediaKind): HomeFeed = withContext(Dispatchers.IO) {
         HomeFeedCache.get(kind)?.let { return@withContext it }
         val graph = context.appGraph
-        val scheduleZone = ZoneId.of("Asia/Kolkata")
+        val scheduleZone = ZoneId.systemDefault()
         val date = LocalDate.now(scheduleZone)
         val season = when (date.monthValue) {
             in 1..3 -> "WINTER"
@@ -163,7 +163,7 @@ private class AniListHomeRepository(private val context: android.content.Context
             put("type", JsonPrimitive(kind.api))
             put("season", JsonPrimitive(season))
             put("year", JsonPrimitive(year))
-            put("dayStart", JsonPrimitive(dayStart - 1))
+            put("dayStart", JsonPrimitive(dayStart))
             put("dayEnd", JsonPrimitive(dayEnd))
         }
         val body = buildJsonObject {
@@ -552,7 +552,7 @@ private fun AiringTodaySection(items: List<AiringCard>, onClick: (AiringCard) ->
                             Modifier.width(itemWidth).padding(end = 12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            val time = LocalDateTime.ofInstant(Instant.ofEpochSecond(slot.airingAt), ZoneId.of("Asia/Kolkata")).format(formatter)
+                            val time = LocalDateTime.ofInstant(Instant.ofEpochSecond(slot.airingAt), ZoneId.systemDefault()).format(formatter)
                             Text(time, color = MutedText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Box(
                                 Modifier.fillMaxWidth().padding(top = 10.dp).height(210.dp)
