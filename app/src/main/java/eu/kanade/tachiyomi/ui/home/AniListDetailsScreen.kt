@@ -110,10 +110,10 @@ class AniListDetailsScreen(
                         .build()
                     context.appGraph.networkHelper.client.newCall(request).execute().use { response ->
                         val text = response.body?.string().orEmpty()
-                        if (!response.isSuccessful) error("AniList request failed (${response.code})")
+                        if (!response.isSuccessful) throw IllegalStateException("AniList request failed (${response.code})")
                         val root = Json { ignoreUnknownKeys = true }.parseToJsonElement(text).jsonObject
                         root["data"]?.jsonObject?.get("Media")?.jsonObject
-                            ?: error("AniList did not return this title")
+                            ?: throw IllegalStateException("AniList did not return this title")
                     }
                 }
             } catch (e: Exception) {
