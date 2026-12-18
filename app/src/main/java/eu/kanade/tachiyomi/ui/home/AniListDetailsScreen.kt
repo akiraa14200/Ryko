@@ -99,8 +99,8 @@ class AniListDetailsScreen(
                             tags { name rank isMediaSpoiler }
                             rankings { rank type context }
                             trailer { id site thumbnail }
-                            characters(perPage: 20, sort: ROLE) { edges { role node { name { full } image { large } voiceActors(language: JAPANESE, sort: LANGUAGE) { name { full } image { large } languageV2 } } } }
-                            relations { edges { relationType(version: 2) node { id title { english romaji } coverImage { large } } } }
+                            characters(perPage: 20) { edges { role node { name { full } image { large } voiceActors { name { full } image { large } languageV2 } } } }
+                            relations { edges { relationType node { id title { english romaji } coverImage { large } } } }
                             recommendations(perPage: 8) { nodes { mediaRecommendation { id title { english romaji } coverImage { large } } } }
                           }
                         }
@@ -120,8 +120,20 @@ class AniListDetailsScreen(
                         .build()
                     context.appGraph.networkHelper.client.newCall(request).execute().use { response ->
                         val text = response.body?.string().orEmpty()
-                        if (!response.isSuccessful) throw IllegalStateException("AniList request failed (${response.code})")
-                        val root = Json { ignoreUnknownKeys = true }.parseToJsonElement(text).jsonObject
+                        val root = runCatching {
+                            Json { ignoreUnknownKeys = true }.parseToJsonElement(text).jsonObject
+                        }.getOrElse {
+                            throw IllegalStateException("AniList returned an unreadable response (${response.code})")
+                        }
+                        val apiError = runCatching {
+                            root["errors"]?.jsonArray?.firstOrNull()?.jsonObject
+                                ?.get("message")?.jsonPrimitive?.contentOrNull
+                        }.getOrNull()
+                        if (!response.isSuccessful || apiError != null) {
+                            throw IllegalStateException(
+                                apiError?.let { "AniList: $it" } ?: "AniList request failed (${response.code})",
+                            )
+                        }
                         root["data"]?.jsonObject?.get("Media")?.jsonObject
                             ?: throw IllegalStateException("AniList did not return this title")
                     }
