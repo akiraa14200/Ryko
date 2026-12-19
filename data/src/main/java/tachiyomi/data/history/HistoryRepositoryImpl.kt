@@ -15,6 +15,7 @@ import tachiyomi.data.subscribeToList
 import tachiyomi.domain.history.model.History
 import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.history.model.HistoryWithRelations
+import tachiyomi.domain.history.model.ReadingSession
 import tachiyomi.domain.history.repository.HistoryRepository
 
 @Inject
@@ -40,6 +41,39 @@ class HistoryRepositoryImpl(
         return database.historyQueries
             .getReadDuration()
             .awaitAsOne()
+    }
+
+    override suspend fun getReadingSessions(): List<ReadingSession> {
+        return database.readingSessionQueries.getReadingSessions { id, mangaId, chapterId, startedAt, endedAt, durationMs, pageCount ->
+            ReadingSession(
+                id = id,
+                mangaId = mangaId,
+                chapterId = chapterId,
+                startedAt = kotlin.time.Instant.fromEpochMilliseconds(startedAt),
+                endedAt = kotlin.time.Instant.fromEpochMilliseconds(endedAt),
+                durationMs = durationMs,
+                pageCount = pageCount.toInt(),
+            )
+        }.awaitAsList()
+    }
+
+    override suspend fun insertReadingSession(
+        mangaId: Long,
+        chapterId: Long,
+        startedAt: Long,
+        endedAt: Long,
+        durationMs: Long,
+        pageCount: Int,
+    ) {
+        if (durationMs <= 0L) return
+        database.readingSessionQueries.insertReadingSession(
+            mangaId = mangaId,
+            chapterId = chapterId,
+            startedAt = startedAt,
+            endedAt = endedAt,
+            durationMs = durationMs,
+            pageCount = pageCount.toLong(),
+        )
     }
 
     override suspend fun getHistoryByMangaId(mangaId: Long): List<History> {
