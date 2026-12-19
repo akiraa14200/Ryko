@@ -1,6 +1,7 @@
 // ktlint-disable standard:max-line-length
 package eu.kanade.tachiyomi.ui.home
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -41,6 +42,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -101,8 +104,9 @@ class AniListDetailsScreen(
                             studios(isMain: true) { nodes { name } }
                             tags { name rank isMediaSpoiler }
                             rankings { rank type context }
+                            stats { scoreDistribution { score amount } statusDistribution { status amount } }
                             trailer { id site thumbnail }
-                            characters(perPage: 20, sort: ROLE) { edges { role node { id name { full } image { large } } voiceActors(language: JAPANESE, sort: LANGUAGE) { id name { full } image { large } languageV2 } } }
+                            characters(perPage: 20, sort: ROLE) { edges { role node { id name { full } image { large } } voiceActors(language: JAPANESE) { id name { full } image { large } languageV2 } } }
                             relations { edges { relationType node { id title { english romaji } coverImage { large } } } }
                             recommendations(perPage: 8) { nodes { mediaRecommendation { id title { english romaji } coverImage { large } } } }
                           }
@@ -150,7 +154,7 @@ class AniListDetailsScreen(
 
         val colors = MaterialTheme.colorScheme
         Column(
-            Modifier.fillMaxSize().background(colors.background).windowInsetsPadding(WindowInsets.statusBars).windowInsetsPadding(WindowInsets.navigationBars),
+            Modifier.fillMaxSize().background(colors.background).windowInsetsPadding(WindowInsets.navigationBars),
         ) {
             when {
                 loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -162,20 +166,21 @@ class AniListDetailsScreen(
                 else -> {
                     val data = media!!
                     Column(Modifier.fillMaxSize().verticalScroll(detailScrollState)) {
-                        Box(Modifier.fillMaxWidth().height(390.dp).background(colors.background)) {
+                        Box(Modifier.fillMaxWidth().height(410.dp).background(colors.background)) {
                             val banner = data.string("bannerImage")
                             AsyncImage(
                                 banner ?: data.coverUrl(),
                                 data.titleText(),
-                                Modifier.fillMaxWidth().height(238.dp).align(Alignment.TopCenter),
+                                Modifier.fillMaxWidth().height(252.dp).align(Alignment.TopCenter),
                                 contentScale = ContentScale.Crop,
                             )
                             // Blend the lower edge quickly into the native app background.
                             Box(
-                                Modifier.fillMaxWidth().height(246.dp).align(Alignment.TopCenter).background(
+                                Modifier.fillMaxWidth().height(320.dp).align(Alignment.TopCenter).background(
                                     Brush.verticalGradient(
                                         0f to Color.Transparent,
-                                        0.55f to colors.background.copy(alpha = 0.12f),
+                                        0.42f to colors.background.copy(alpha = 0.04f),
+                                        0.78f to colors.background.copy(alpha = 0.88f),
                                         1f to colors.background,
                                     ),
                                 ),
@@ -193,12 +198,12 @@ class AniListDetailsScreen(
                             AsyncImage(
                                 data.coverUrl(),
                                 data.titleText(),
-                                Modifier.align(Alignment.BottomStart).padding(start = 20.dp).width(138.dp).height(204.dp).clip(RoundedCornerShape(15.dp)),
+                                Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 8.dp).width(138.dp).height(204.dp).clip(RoundedCornerShape(15.dp)),
                                 contentScale = ContentScale.Crop,
                             )
                             Column(
-                                Modifier.align(Alignment.BottomEnd).fillMaxWidth(0.57f).height(204.dp)
-                                    .padding(start = 10.dp, end = 18.dp, bottom = 12.dp),
+                                Modifier.align(Alignment.BottomEnd).fillMaxWidth(0.58f).height(204.dp)
+                                    .padding(start = 12.dp, end = 18.dp, bottom = 8.dp),
                                 verticalArrangement = Arrangement.Bottom,
                             ) {
                                 Text(
@@ -405,15 +410,7 @@ class AniListDetailsScreen(
                                     }
                                 }
                             }
-                            "Stats" -> {
-                                DetailHeading("Statistics")
-                                DetailGrid(listOf(
-                                    "Average score" to data.int("averageScore")?.let { "$it%" },
-                                    "Mean score" to data.int("meanScore")?.let { "$it%" },
-                                    "Popularity" to data.int("popularity")?.toString(),
-                                    "Favourites" to data.int("favourites")?.toString(),
-                                ).mapNotNull { (label, value) -> value?.let { label to it } })
-                            }
+                            "Stats" -> MediaStatistics(data)
                             else -> DetailCard("Social") {
                                 Text("Community discussions and list activity require an authenticated AniList account. Public metadata remains available without connecting an account.", color = colors.onSurfaceVariant, fontSize = 14.sp)
                             }
@@ -435,6 +432,49 @@ class AniListDetailsScreen(
         }
     }
 }
+
+@Composable
+private fun MediaStatistics(data: JsonObject) {
+    val colors = MaterialTheme.colorScheme
+    val stats = runCatching { data["stats"]?.jsonObject }.getOrNull()
+    val rankings = runCatching { data["rankings"]?.jsonArray?.map { it.jsonObject } }.getOrNull().orEmpty()
+    val scores = runCatching { stats?.get("scoreDistribution")?.jsonArray?.mapNotNull { row -> val obj = row.jsonObject; val score = obj["score"]?.jsonPrimitive?.contentOrNull?.toIntOrNull(); val amount = obj["amount"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0; score?.let { it to amount } }?.sortedBy { it.first } }.getOrNull().orEmpty()
+    val statuses = runCatching { stats?.get("statusDistribution")?.jsonArray?.mapNotNull { row -> val obj = row.jsonObject; val name = obj["status"]?.jsonPrimitive?.contentOrNull; val amount = obj["amount"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0; name?.let { it to amount } } }.getOrNull().orEmpty()
+    val total = statuses.sumOf { it.second }
+    DetailHeading("Rankings")
+    if (rankings.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        rankings.forEach { rank -> Surface(color = colors.surfaceContainer, shape = RoundedCornerShape(15.dp)) {
+            Column(Modifier.width(180.dp).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(if (rank["type"]?.jsonPrimitive?.contentOrNull == "RATED") "★  Highest Rated" else "♥  Most Popular", color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(rank["context"]?.jsonPrimitive?.contentOrNull.orEmpty(), color = colors.onSurfaceVariant, fontSize = 11.sp)
+                Text("#" + (rank["rank"]?.jsonPrimitive?.contentOrNull ?: "—"), color = colors.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
+        } }
+    } else Text("No ranking data available.", Modifier.padding(horizontal = 20.dp), color = colors.onSurfaceVariant, fontSize = 12.sp)
+    DetailHeading("Status Distribution")
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).clip(RoundedCornerShape(20.dp)).background(colors.surfaceContainer).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("TOTAL ENTRIES", color = colors.onSurfaceVariant, fontSize = 10.sp, letterSpacing = 1.5.sp)
+        Text("%,d".format(total), color = colors.onSurface, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+        if (total > 0) {
+            Row(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(50)), horizontalArrangement = Arrangement.spacedBy(2.dp)) { statuses.filter { it.second > 0 }.forEach { (name, amount) -> Box(Modifier.weight((amount.toFloat() / total).coerceAtLeast(0.015f)).fillMaxSize().background(mediaStatusColor(name))) } }
+            statuses.forEach { (name, amount) -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(9.dp).clip(RoundedCornerShape(50)).background(mediaStatusColor(name))); Text(name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }, Modifier.weight(1f).padding(start = 9.dp), color = colors.onSurface, fontSize = 13.sp); Text("" + (amount * 100 / total) + "%  " + "%,d".format(amount), color = colors.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) } }
+        } else Text("Status distribution is unavailable.", color = colors.onSurfaceVariant, fontSize = 12.sp)
+    }
+    DetailHeading("Score Distribution")
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).clip(RoundedCornerShape(20.dp)).background(colors.primaryContainer).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("MEAN SCORE", color = colors.onPrimaryContainer.copy(alpha = 0.72f), fontSize = 10.sp, letterSpacing = 1.5.sp)
+        Text((data.int("meanScore") ?: data.int("averageScore"))?.let { it.toString() + "%" } ?: "—", color = colors.onPrimaryContainer, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+        if (scores.isNotEmpty()) {
+            val max = (scores.maxOfOrNull { it.second } ?: 1).coerceAtLeast(1)
+            Canvas(Modifier.fillMaxWidth().height(165.dp)) { val gap = 7.dp.toPx(); val bar = (size.width - gap * (scores.size - 1)) / scores.size; scores.forEachIndexed { i, item -> val h = size.height * item.second / max.toFloat(); drawRoundRect(colors.onPrimaryContainer.copy(alpha = 0.8f), Offset(i * (bar + gap), size.height - h), Size(bar, h.coerceAtLeast(2f)), androidx.compose.ui.geometry.CornerRadius(bar / 2, bar / 2)) } }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { scores.forEach { Text(it.first.toString(), color = colors.onPrimaryContainer, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) } }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { scores.forEach { Text("%,d".format(it.second), color = colors.onPrimaryContainer.copy(alpha = 0.75f), fontSize = 9.sp) } }
+        } else Text("Score distribution is unavailable.", color = colors.onPrimaryContainer, fontSize = 12.sp)
+    }
+    DetailHeading("Metadata")
+    DetailGrid(listOf("Average score" to data.int("averageScore")?.let { it.toString() + "%" }, "Mean score" to data.int("meanScore")?.let { it.toString() + "%" }, "Popularity" to data.int("popularity")?.let { "%,d".format(it) }, "Favourites" to data.int("favourites")?.let { "%,d".format(it) }).mapNotNull { (label, value) -> value?.let { label to it } })
+}
+private fun mediaStatusColor(status: String): Color = when (status) { "CURRENT" -> Color(0xFFF5A9B8); "PLANNING" -> Color(0xFFE8B9C1); "COMPLETED" -> Color(0xFFF3C6EA); "DROPPED" -> Color(0xFF85505D); "PAUSED" -> Color(0xFF8B8185); else -> Color(0xFF9A8790) }
 
 @Composable
 private fun DetailHeading(title: String) {
