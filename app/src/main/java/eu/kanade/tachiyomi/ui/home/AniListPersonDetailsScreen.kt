@@ -91,7 +91,7 @@ class AniListPersonDetailsScreen(
                           description(asHtml: false) age yearsActive homeTown languageV2
                           dateOfBirth { year month day } primaryOccupations
                           characterMedia(perPage: 30, sort: POPULARITY_DESC) {
-                            edges { node { id title { romaji english } coverImage { large } } characters { edges { node { id name { full } image { large } } } } }
+                            edges { node { id title { romaji english } coverImage { large } } characters { id name { full } image { large } } }
                           }
                         }
                         """.trimIndent()
@@ -236,7 +236,7 @@ class AniListPersonDetailsScreen(
                         } else {
                             edges.forEach { edge ->
                                 val media = edge["node"]?.jsonObject
-                                val character = edge["characters"]?.jsonObject?.get("edges")?.jsonArray?.firstOrNull()?.jsonObject?.get("node")?.jsonObject
+                                val character = edge["characters"]?.jsonObject
                                 val title = media?.personMediaTitle() ?: character?.personName() ?: "Untitled"
                                 val image = media?.personCover() ?: character?.personImage()
                                 val subtitle = if (isStaff) character?.personName() else edge["characterRole"]?.jsonPrimitive?.contentOrNull
