@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.size
+import android.app.Activity
+import android.graphics.Color as AndroidColor
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.WindowInsets
@@ -32,6 +34,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -153,6 +156,12 @@ class AniListDetailsScreen(
         }
 
         val colors = MaterialTheme.colorScheme
+        SideEffect {
+            (context as? Activity)?.window?.let { window ->
+                window.statusBarColor = AndroidColor.TRANSPARENT
+                androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
+            }
+        }
         Column(
             Modifier.fillMaxSize().background(colors.background).windowInsetsPadding(WindowInsets.navigationBars),
         ) {
