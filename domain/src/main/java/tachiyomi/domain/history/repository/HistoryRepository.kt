@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import tachiyomi.domain.history.model.History
 import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.history.model.HistoryWithRelations
+import tachiyomi.domain.history.model.ReadingSession
 
 interface HistoryRepository {
 
@@ -12,6 +13,17 @@ interface HistoryRepository {
     suspend fun getLastHistory(): HistoryWithRelations?
 
     suspend fun getTotalReadDuration(): Long
+
+    suspend fun getReadingSessions(): List<ReadingSession>
+
+    suspend fun insertReadingSession(
+        mangaId: Long,
+        chapterId: Long,
+        startedAt: Long,
+        endedAt: Long,
+        durationMs: Long,
+        pageCount: Int,
+    )
 
     suspend fun getHistoryByMangaId(mangaId: Long): List<History>
 
