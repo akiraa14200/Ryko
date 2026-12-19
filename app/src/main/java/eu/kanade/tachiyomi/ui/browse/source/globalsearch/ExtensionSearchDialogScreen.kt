@@ -51,6 +51,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import eu.kanade.tachiyomi.source.Source
+import eu.kanade.presentation.browse.components.SourceIcon
+import eu.kanade.presentation.manga.components.MangaCover
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.Search
@@ -216,7 +218,10 @@ fun ExtensionSearchDialog(
                                                 title = sourceItem.name,
                                                 subtitle = sourceItem.lang,
                                                 trailing = "$count matches",
-                                                icon = MaterialSymbols.Rounded.Search,
+                                                sourceId = sourceItem.id,
+                                                sourceName = sourceItem.name,
+                                                sourceLanguage = sourceItem.lang,
+                                                supportsLatest = sourceItem.supportsLatest,
                                                 onClick = { selectedSource = sourceItem },
                                             )
                                         }
@@ -257,19 +262,12 @@ fun ExtensionSearchDialog(
                                                         verticalAlignment = Alignment.CenterVertically,
                                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                                     ) {
-                                                        Box(
-                                                            Modifier.size(48.dp, 66.dp)
-                                                                .clip(RoundedCornerShape(10.dp))
-                                                                .background(colors.surfaceVariant),
-                                                            contentAlignment = Alignment.Center,
-                                                        ) {
-                                                            Icon(
-                                                                MaterialSymbols.Rounded.Search,
-                                                                contentDescription = null,
-                                                                tint = colors.primary,
-                                                                modifier = Modifier.size(25.dp),
-                                                            )
-                                                        }
+                                                        MangaCover.Book(
+                                                            data = manga,
+                                                            modifier = Modifier.size(58.dp, 87.dp),
+                                                            contentDescription = manga.title,
+                                                            shape = RoundedCornerShape(10.dp),
+                                                        )
                                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                             Text(
                                                                 manga.title,
@@ -310,7 +308,10 @@ private fun ExtensionResultCard(
     title: String,
     subtitle: String,
     trailing: String,
-    icon: ImageVector,
+    sourceId: Long,
+    sourceName: String,
+    sourceLanguage: String,
+    supportsLatest: Boolean,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -324,12 +325,16 @@ private fun ExtensionResultCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
-                Modifier.size(44.dp).clip(RoundedCornerShape(13.dp)).background(colors.primary.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, contentDescription = null, tint = colors.primary, modifier = Modifier.size(22.dp))
-            }
+            SourceIcon(
+                source = tachiyomi.domain.source.model.Source(
+                    id = sourceId,
+                    lang = sourceLanguage,
+                    name = sourceName,
+                    supportsLatest = supportsLatest,
+                    isStub = false,
+                ),
+                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)),
+            )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(title, color = colors.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                 Text(subtitle, color = colors.onSurfaceVariant, fontSize = 12.sp)
