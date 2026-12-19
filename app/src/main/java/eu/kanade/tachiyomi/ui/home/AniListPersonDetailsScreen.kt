@@ -261,7 +261,11 @@ class AniListPersonDetailsScreen(
 }
 
 @Composable
-private fun PersonInfoCard(title: String, items: List<Pair<String, String?>> = emptyList(), content: (@Composable () -> Unit)? = null) {
+private fun PersonInfoCard(
+    title: String,
+    items: List<Pair<String, String?>> = emptyList(),
+    content: (@Composable () -> Unit)? = null,
+) {
     val colors = MaterialTheme.colorScheme
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp)
@@ -278,7 +282,12 @@ private fun PersonInfoCard(title: String, items: List<Pair<String, String?>> = e
                     row.forEach { (label, value) ->
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(label, color = colors.onSurfaceVariant, fontSize = 10.sp)
-                            Text(value.orEmpty(), color = colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                value.orEmpty(),
+                                color = colors.onSurface,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
                         }
                     }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
