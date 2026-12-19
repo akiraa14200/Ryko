@@ -32,6 +32,7 @@ import eu.kanade.presentation.more.settings.screen.about.AboutScreen
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.util.LocalBackPress
 import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.ui.stats.StatsScreen
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ChromeReaderMode
 import mihon.icons.materialsymbols.rounded.Code
@@ -182,6 +183,12 @@ object SettingsMainScreen : Screen() {
             subtitleRes = MR.strings.pref_library_summary,
             icon = MaterialSymbols.Rounded.CollectionsBookmark,
             screen = SettingsLibraryScreen,
+        ),
+        Item(
+            titleRes = MR.strings.label_stats,
+            subtitleRes = MR.strings.label_read_duration,
+            icon = MaterialSymbols.Rounded.Schedule,
+            screen = StatsScreen(),
         ),
         Item(
             titleRes = MR.strings.pref_category_reader,
