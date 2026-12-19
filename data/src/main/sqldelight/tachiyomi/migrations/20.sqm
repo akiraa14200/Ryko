@@ -1,0 +1,14 @@
+CREATE TABLE reading_session(
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    manga_id INTEGER NOT NULL,
+    chapter_id INTEGER NOT NULL,
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER NOT NULL,
+    duration_ms INTEGER NOT NULL,
+    page_count INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY(manga_id) REFERENCES manga (id) ON DELETE CASCADE,
+    FOREIGN KEY(chapter_id) REFERENCES chapter (id) ON DELETE CASCADE
+);
+
+CREATE INDEX reading_session_started_at_index ON reading_session(started_at);
+CREATE INDEX reading_session_manga_id_index ON reading_session(manga_id);
