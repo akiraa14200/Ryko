@@ -329,4 +329,3 @@ private fun JsonObject.personStringList(key: String): List<String> = runCatching
 private fun JsonObject.personEdges(key: String): List<JsonObject> = runCatching {
     this[key]?.jsonObject?.get("edges")?.jsonArray?.map { it.jsonObject }
 }.getOrNull().orEmpty()
-}
