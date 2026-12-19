@@ -264,7 +264,7 @@ fun ExtensionSearchDialog(
                                                             contentAlignment = Alignment.Center,
                                                         ) {
                                                             Icon(
-                                                                MaterialSymbols.Rounded.MenuBook,
+                                                                MaterialSymbols.Rounded.Search,
                                                                 contentDescription = null,
                                                                 tint = colors.primary,
                                                                 modifier = Modifier.size(25.dp),
@@ -336,7 +336,7 @@ private fun ExtensionResultCard(
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(trailing, color = colors.primary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                Icon(MaterialSymbols.Rounded.ChevronRight, null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                Icon(MaterialSymbols.Rounded.Search, null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
             }
         }
     }
