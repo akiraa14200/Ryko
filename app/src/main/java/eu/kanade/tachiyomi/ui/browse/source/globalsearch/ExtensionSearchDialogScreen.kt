@@ -55,6 +55,8 @@ import eu.kanade.presentation.browse.components.SourceIcon
 import eu.kanade.presentation.manga.components.MangaCover
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.KeyboardArrowLeft
+import mihon.icons.materialsymbols.rounded.KeyboardArrowRight
 import mihon.icons.materialsymbols.rounded.Search
 
 /**
@@ -108,7 +110,7 @@ fun ExtensionSearchDialog(
                     ) { showBack ->
                         if (showBack) {
                             IconButton(onClick = { selectedSource = null }) {
-                                Icon(MaterialSymbols.Rounded.Search, "Back to extensions")
+                                Icon(MaterialSymbols.Rounded.KeyboardArrowLeft, "Back to extensions")
                             }
                         } else {
                             Icon(
@@ -284,7 +286,7 @@ fun ExtensionSearchDialog(
                                                             )
                                                         }
                                                         Icon(
-                                                            MaterialSymbols.Rounded.Search,
+                                                            MaterialSymbols.Rounded.KeyboardArrowRight,
                                                             contentDescription = "Open entry",
                                                             tint = colors.primary,
                                                         )
@@ -341,7 +343,7 @@ private fun ExtensionResultCard(
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(trailing, color = colors.primary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                Icon(MaterialSymbols.Rounded.Search, null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                Icon(MaterialSymbols.Rounded.KeyboardArrowRight, null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
             }
         }
     }
