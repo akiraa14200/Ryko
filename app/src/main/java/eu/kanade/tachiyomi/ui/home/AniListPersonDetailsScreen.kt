@@ -270,7 +270,10 @@ private fun PersonInfoCard(title: String, items: List<Pair<String, String?>> = e
     ) {
         Text(title, color = colors.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         if (items.isNotEmpty()) {
-            items.filter { !it.second.isNullOrBlank() }.chunked(2).forEach { row ->
+            items
+                .filter { !it.second.isNullOrBlank() }
+                .chunked(2)
+                .forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { (label, value) ->
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
