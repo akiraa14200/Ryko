@@ -85,7 +85,7 @@ class AniListPersonDetailsScreen(
                 person = withContext(Dispatchers.IO) {
                     val selection = if (isStaff) {
                         """
-                        Staff(id: ${'
+                        Staff(id: ${'$'}id) {
                           id name { full native alternative } image { large }
                           description(asHtml: false) age yearsActive homeTown languageV2
                           dateOfBirth { year month day } primaryOccupations
@@ -96,7 +96,7 @@ class AniListPersonDetailsScreen(
                         """.trimIndent()
                     } else {
                         """
-                        Character(id: ${'
+                        Character(id: ${'$'}id) {
                           id name { full native alternative } image { large }
                           description(asHtml: false) age gender
                           dateOfBirth { year month day }
