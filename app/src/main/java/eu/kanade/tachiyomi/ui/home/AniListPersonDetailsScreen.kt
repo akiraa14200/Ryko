@@ -246,7 +246,7 @@ class AniListPersonDetailsScreen(
                         } else {
                             edges.forEach { edge ->
                                 val media = edge["node"]?.jsonObject
-                                val character = edge["characters"]?.jsonObject
+                                val character = runCatching { edge["characters"]?.jsonArray?.firstOrNull()?.jsonObject }.getOrNull()
                                 val title = media?.personMediaTitle() ?: character?.personName() ?: "Untitled"
                                 val image = media?.personCover() ?: character?.personImage()
                                 val subtitle = if (isStaff) character?.personName() else edge["characterRole"]?.jsonPrimitive?.contentOrNull
@@ -338,5 +338,9 @@ private fun JsonObject.personStringList(key: String): List<String> = runCatching
     this[key]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }
 }.getOrNull().orEmpty()
 private fun JsonObject.personEdges(key: String): List<JsonObject> = runCatching {
-    this[key]?.jsonObject?.get("edges")?.jsonArray?.map { it.jsonObject }
-}.getOrNull().orEmpty()
+    when (val value = this[key]) {
+        is kotlinx.serialization.json.JsonObject -> value["edges"]?.jsonArray?.mapNotNull { it as? JsonObject }.orEmpty()
+        is kotlinx.serialization.json.JsonArray -> value.mapNotNull { it as? JsonObject }
+        else -> emptyList()
+    }
+}.getOrDefault(emptyList())
