@@ -102,7 +102,7 @@ class AniListDetailsScreen(
                             tags { name rank isMediaSpoiler }
                             rankings { rank type context }
                             trailer { id site thumbnail }
-                            characters(perPage: 20, sort: ROLE) { edges { role node { name { full } image { large } } voiceActors(language: JAPANESE, sort: LANGUAGE) { name { full } image { large } languageV2 } } }
+                            characters(perPage: 20, sort: ROLE) { edges { role node { id name { full } image { large } } voiceActors(language: JAPANESE, sort: LANGUAGE) { id name { full } image { large } languageV2 } } }
                             relations { edges { relationType node { id title { english romaji } coverImage { large } } } }
                             recommendations(perPage: 8) { nodes { mediaRecommendation { id title { english romaji } coverImage { large } } } }
                           }
@@ -374,7 +374,10 @@ class AniListDetailsScreen(
                                             AsyncImage(
                                                 character.imageUrl(),
                                                 character["name"]?.jsonObject?.string("full") ?: "Character",
-                                                Modifier.size(62.dp).clip(RoundedCornerShape(10.dp)),
+                                                Modifier.size(62.dp).clip(RoundedCornerShape(10.dp))
+                                                    .clickable {
+                                                        character.int("id")?.let { navigator.push(AniListPersonDetailsScreen(it, false)) }
+                                                    },
                                                 contentScale = ContentScale.Crop,
                                             )
                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -385,7 +388,10 @@ class AniListDetailsScreen(
                                                 AsyncImage(
                                                     actor.imageUrl(),
                                                     actor["name"]?.jsonObject?.string("full") ?: "Voice actor",
-                                                    Modifier.size(48.dp).clip(RoundedCornerShape(50)),
+                                                    Modifier.size(48.dp).clip(RoundedCornerShape(50))
+                                                        .clickable {
+                                                            actor.int("id")?.let { navigator.push(AniListPersonDetailsScreen(it, true)) }
+                                                        },
                                                     contentScale = ContentScale.Crop,
                                                 )
                                                 Column(Modifier.width(105.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
