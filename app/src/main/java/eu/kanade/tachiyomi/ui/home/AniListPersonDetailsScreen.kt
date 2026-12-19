@@ -2,6 +2,9 @@
 
 package eu.kanade.tachiyomi.ui.home
 
+import android.app.Activity
+import android.graphics.Color as AndroidColor
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,6 +30,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -73,6 +77,12 @@ class AniListPersonDetailsScreen(
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
         val colors = MaterialTheme.colorScheme
+        SideEffect {
+            (context as? Activity)?.window?.let { window ->
+                window.statusBarColor = AndroidColor.TRANSPARENT
+                androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
+            }
+        }
         BackHandler { if (navigator.canPop) navigator.pop() }
         var person by remember(personId, isStaff) { mutableStateOf<JsonObject?>(null) }
         var loading by remember(personId, isStaff) { mutableStateOf(true) }
