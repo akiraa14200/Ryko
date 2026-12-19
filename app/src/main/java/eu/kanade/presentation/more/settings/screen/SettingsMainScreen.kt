@@ -187,7 +187,7 @@ object SettingsMainScreen : Screen() {
         Item(
             titleRes = MR.strings.label_stats,
             subtitleRes = MR.strings.label_read_duration,
-            icon = MaterialSymbols.Rounded.Schedule,
+            icon = MaterialSymbols.Rounded.Sync,
             screen = StatsScreen(),
         ),
         Item(
