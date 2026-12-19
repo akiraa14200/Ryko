@@ -86,6 +86,7 @@ import tachiyomi.domain.chapter.service.getChapterSort
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.history.interactor.GetNextChapters
 import tachiyomi.domain.history.interactor.UpsertHistory
+import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetManga
@@ -118,6 +119,7 @@ class ReaderViewModel(
     private val getChaptersByMangaId: GetChaptersByMangaId,
     private val getNextChapters: GetNextChapters,
     private val upsertHistory: UpsertHistory,
+    private val historyRepository: HistoryRepository,
     private val updateChapter: UpdateChapter,
     private val setMangaViewerFlags: SetMangaViewerFlags,
     private val getIncognitoState: GetIncognitoState,
@@ -743,10 +745,26 @@ class ReaderViewModel(
 
             val chapterId = readerChapter.chapter.id
             val endTime = Clock.System.now()
-            val sessionReadDuration = chapterReadStartTime?.let { (endTime - it).inWholeMilliseconds } ?: 0
+            val startedAt = chapterReadStartTime
+            val sessionReadDuration = startedAt?.let { (endTime - it).inWholeMilliseconds } ?: 0L
             chapterReadStartTime = null
 
             upsertHistory.await(HistoryUpdate(chapterId, endTime, sessionReadDuration))
+
+            if (startedAt != null && sessionReadDuration > 0L) {
+                try {
+                    historyRepository.insertReadingSession(
+                        mangaId = mangaId,
+                        chapterId = chapterId,
+                        startedAt = startedAt.toEpochMilliseconds(),
+                        endedAt = endTime.toEpochMilliseconds(),
+                        durationMs = sessionReadDuration,
+                        pageCount = state.value.currentPage.coerceAtLeast(0),
+                    )
+                } catch (e: Exception) {
+                    logcat(LogPriority.ERROR, e)
+                }
+            }
         }
     }
 
