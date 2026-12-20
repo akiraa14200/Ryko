@@ -5,6 +5,7 @@ import tachiyomi.domain.history.model.History
 import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.domain.history.model.ReadingSession
+import tachiyomi.domain.history.model.TitleEngagement
 
 interface HistoryRepository {
 
@@ -14,7 +15,7 @@ interface HistoryRepository {
 
     suspend fun getTotalReadDuration(): Long
 
-    suspend fun getReadingSessions(): List<ReadingSession>
+    suspend fun getReadingSessions(): List<ReadingSession>\n\n    suspend fun getTitleEngagement(): List<TitleEngagement>
 
     suspend fun insertReadingSession(
         mangaId: Long,
