@@ -397,7 +397,7 @@ private fun ActivityCalendar(
             }
             weeks.forEach { week ->
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    val monthLabel = week.firstOrNull { it.dayOfMonth <= 7 && it.year == selectedYear }
+                    val monthLabel = week.firstOrNull { it.dayOfMonth == 1 && it.year == selectedYear }
                         ?.month?.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault())
                     Box(Modifier.height(15.dp).width(12.dp), contentAlignment = Alignment.CenterStart) {
                         if (monthLabel != null) {
