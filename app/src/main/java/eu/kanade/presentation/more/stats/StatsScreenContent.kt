@@ -78,11 +78,10 @@ fun StatsScreenContent(
     val filteredDays = remember(data.activityDays, selectedRange) {
         data.activityDays.filter { rangeDays == Long.MAX_VALUE || it.epochDay >= rangeStart.toEpochDay() }
     }
-    val filteredWeekdays = remember(filteredSessions) {
-        val totals = filteredSessions.groupBy {
-            Instant.ofEpochMilli(it.startedAtMillis).atZone(zone).dayOfWeek.value
-        }
-            .mapValues { (_, items) -> items.sumOf { it.durationMs } }
+    val filteredWeekdays = remember(filteredDays) {
+        val totals = filteredDays.groupBy {
+            LocalDate.ofEpochDay(it.epochDay).dayOfWeek.value
+        }.mapValues { (_, days) -> days.sumOf { it.durationMs } }
         listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").mapIndexed { index, label ->
             label to (totals[index + 1] ?: 0L)
         }
