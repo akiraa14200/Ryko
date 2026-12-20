@@ -7,7 +7,9 @@ data class Reading(
     val activeDays: Int,
     val chaptersRead: Int,
     val dailyActivity: List<DailyActivity>,
-    val topTitles: List<TopTitle>,
+    val weekdayActivity: List<WeekdayActivity>,
+    val hourlyActivity: List<HourlyActivity>,
+    val allTitles: List<TopTitle>,
 )
 
 data class DailyActivity(
@@ -15,8 +17,20 @@ data class DailyActivity(
     val durationMs: Long,
 )
 
+data class WeekdayActivity(
+    val dayLabel: String,
+    val durationMs: Long,
+)
+
+data class HourlyActivity(
+    val hour: Int,
+    val sessionCount: Int,
+)
+
 data class TopTitle(
+    val mangaId: Long,
     val title: String,
     val durationMs: Long,
-    val sessionCount: Int,
+    val historyChapters: Int,
+    val lastReadAtMillis: Long?,
 )
