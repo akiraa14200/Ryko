@@ -203,6 +203,13 @@ class ReaderViewModel(
      */
     private var chapterReadStartElapsedRealtime: Long? = null
 
+    private data class ReadingSessionSnapshot(
+        val chapterId: Long,
+        val startedAt: Instant?,
+        val endedAt: Instant,
+        val durationMs: Long,
+    )
+
     // History writes can be triggered by both chapter changes and activity lifecycle callbacks.
     private val historyWrites = Mutex()
 
@@ -733,53 +740,72 @@ class ReaderViewModel(
         updateChapter.awaitAll(duplicateUnreadChapters)
     }
 
+    @Synchronized
     fun restartReadTimer() {
         chapterReadStartTime = Clock.System.now()
         chapterReadStartElapsedRealtime = SystemClock.elapsedRealtime()
     }
 
     /**
+     * Captures the interval before scheduling asynchronous persistence. This is important
+     * for onPause/onResume: the next resume can start a new interval without overwriting
+     * the interval that is still waiting to be saved.
+     */
+    @Synchronized
+    private fun takeReadingSessionSnapshot(): ReadingSessionSnapshot? {
+        val readerChapter = getCurrentChapter() ?: return null
+        val endedAt = Clock.System.now()
+        val endedElapsedRealtime = SystemClock.elapsedRealtime()
+        val startedAt = chapterReadStartTime
+        val startedElapsedRealtime = chapterReadStartElapsedRealtime
+        chapterReadStartTime = null
+        chapterReadStartElapsedRealtime = null
+
+        val durationMs = startedElapsedRealtime
+            ?.let { (endedElapsedRealtime - it).coerceAtLeast(0L) }
+            ?: 0L
+
+        return ReadingSessionSnapshot(
+            chapterId = readerChapter.chapter.id,
+            startedAt = startedAt,
+            endedAt = endedAt,
+            durationMs = durationMs,
+        )
+    }
+
+    /**
      * Saves the chapter last read history on the app scope, so it's written even when the reader is closing.
      */
     fun saveHistory() {
-        // Immediate so the read time is taken when the reader pauses
-        appScope.launch(Dispatchers.Main.immediate) { updateHistory() }
+        val snapshot = takeReadingSessionSnapshot()
+        appScope.launch(Dispatchers.Main.immediate) { updateHistory(snapshot) }
     }
 
     /**
      * Saves the chapter last read history if incognito mode isn't on.
      *
-     * Duration comes from the monotonic clock so wall-clock adjustments cannot create
-     * negative or unexpectedly large reading sessions. Wall-clock instants are retained
-     * for calendar placement and human-readable timestamps.
+     * The session snapshot is captured synchronously, while duration comes from the
+     * monotonic clock. Wall-clock instants are retained for calendar placement.
      */
-    private suspend fun updateHistory() = historyWrites.withLock {
-        saveChapterProgress()
-        getCurrentChapter()?.let { readerChapter ->
-            val chapterId = readerChapter.chapter.id
-            val endTime = Clock.System.now()
-            val endElapsedRealtime = SystemClock.elapsedRealtime()
-            val startedAt = chapterReadStartTime
-            val startedElapsedRealtime = chapterReadStartElapsedRealtime
-            chapterReadStartTime = null
-            chapterReadStartElapsedRealtime = null
+    private suspend fun updateHistory() {
+        updateHistory(takeReadingSessionSnapshot())
+    }
 
+    private suspend fun updateHistory(snapshot: ReadingSessionSnapshot?) = historyWrites.withLock {
+        saveChapterProgress()
+        snapshot?.let { session ->
             if (incognitoMode) return@let
 
-            val sessionReadDuration = startedElapsedRealtime
-                ?.let { (endElapsedRealtime - it).coerceAtLeast(0L) }
-                ?: 0L
+            upsertHistory.await(HistoryUpdate(session.chapterId, session.endedAt, session.durationMs))
 
-            upsertHistory.await(HistoryUpdate(chapterId, endTime, sessionReadDuration))
-
-            if (startedAt != null && sessionReadDuration > 0L) {
+            if (session.startedAt != null && session.durationMs > 0L) {
                 try {
                     historyRepository.insertReadingSession(
                         mangaId = mangaId,
-                        chapterId = chapterId,
-                        startedAt = startedAt.toEpochMilliseconds(),
-                        endedAt = endTime.toEpochMilliseconds(),
-                        durationMs = sessionReadDuration,
+                        chapterId = session.chapterId,
+                        startedAt = session.startedAt.toEpochMilliseconds(),
+                        endedAt = session.endedAt.toEpochMilliseconds(),
+                        durationMs = session.durationMs,
                         // Current page is a position, not a count of pages actually read.
                         // Keep unknown until page deltas are tracked.
                         pageCount = 0,
