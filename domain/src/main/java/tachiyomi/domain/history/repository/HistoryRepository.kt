@@ -15,7 +15,9 @@ interface HistoryRepository {
 
     suspend fun getTotalReadDuration(): Long
 
-    suspend fun getReadingSessions(): List<ReadingSession>\n\n    suspend fun getTitleEngagement(): List<TitleEngagement>
+    suspend fun getReadingSessions(): List<ReadingSession>
+
+    suspend fun getTitleEngagement(): List<TitleEngagement>
 
     suspend fun insertReadingSession(
         mangaId: Long,
