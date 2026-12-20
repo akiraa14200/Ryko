@@ -57,6 +57,7 @@ fun StatsScreenContent(
     onTitleClick: (Long) -> Unit,
     onCalendarClick: () -> Unit,
     onSessionsClick: () -> Unit,
+    onDetailsClick: () -> Unit,
 ) {
     val data = state.reading
     val context = LocalContext.current
@@ -177,6 +178,14 @@ fun StatsScreenContent(
             "When you read",
             "Session starts by local hour • selected period",
         ) { HourlyChart(filteredHours) }
+        SectionCard("Library insights", "Explore the status and genre mix of titles with reading history") {
+            Text(
+                "View statistics details  →",
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onDetailsClick).padding(vertical = 4.dp),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
         SectionCard("Title engagement", "All titles ranked by saved history duration") {
             if (data.allTitles.isEmpty()) {
                 Text(
