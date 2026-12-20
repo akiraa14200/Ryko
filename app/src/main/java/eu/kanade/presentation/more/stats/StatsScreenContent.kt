@@ -1,11 +1,12 @@
 package eu.kanade.presentation.more.stats
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
@@ -29,24 +29,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.manga.components.MangaCover
-import tachiyomi.domain.manga.model.Manga
 import androidx.compose.ui.unit.sp
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import eu.kanade.presentation.more.stats.data.DailyActivity
-import eu.kanade.presentation.more.stats.data.HourlyActivity
 import eu.kanade.presentation.more.stats.data.TopTitle
-import eu.kanade.presentation.more.stats.data.WeekdayActivity
 import eu.kanade.presentation.util.toDurationString
 import kotlin.time.DurationUnit
 import kotlin.time.toDuration
@@ -189,16 +184,21 @@ private fun MetricCard(label: String, value: String, modifier: Modifier = Modifi
 
 @Composable
 private fun ActivityChart(activity: List<eu.kanade.presentation.more.stats.data.ActivityDay>) {
-    val maxDuration = activity.maxOfOrNull { it.durationMs }?.coerceAtLeast(1L) ?: 1L
-    Row(Modifier.fillMaxWidth().height(132.dp), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.Bottom) {
-        activity.forEach { day ->
+    val bucketSize = if (activity.size > 45) 7 else 1
+    val buckets = activity.chunked(bucketSize).map { days ->
+        days.last().dayLabel to days.sumOf { it.durationMs }
+    }
+    val maxDuration = buckets.maxOfOrNull { it.second }?.coerceAtLeast(1L) ?: 1L
+    Row(Modifier.fillMaxWidth().height(132.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+        buckets.forEach { (label, duration) ->
             Column(Modifier.weight(1f).height(132.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                val barHeight = if (day.durationMs == 0L) 4.dp else (12f + day.durationMs.toFloat() / maxDuration.toFloat() * 82f).dp
+                val targetHeight = if (duration == 0L) 4.dp else (12f + duration.toFloat() / maxDuration.toFloat() * 82f).dp
+                val barHeight by animateDpAsState(targetHeight, label = "reading-activity-bar")
                 Box(Modifier.fillMaxWidth(0.62f).height(barHeight)
                     .clip(RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp))
                     .background(MaterialTheme.colorScheme.primary))
                 Spacer(Modifier.height(8.dp))
-                Text(day.dayLabel.take(1), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(label.take(1), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

@@ -8,6 +8,8 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.presentation.more.stats.StatsScreenState
+import eu.kanade.presentation.more.stats.data.ActivityDay
+import eu.kanade.presentation.more.stats.data.SessionActivity
 import eu.kanade.presentation.more.stats.data.DailyActivity
 import eu.kanade.presentation.more.stats.data.HourlyActivity
 import eu.kanade.presentation.more.stats.data.Reading
