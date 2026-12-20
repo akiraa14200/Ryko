@@ -53,6 +53,9 @@ class StatsScreen : Screen() {
                 onSessionsClick = {
                     navigator.push(StatsSessionHistoryScreen((state as StatsScreenState.Success).reading.detailedSessions))
                 },
+                onDetailsClick = {
+                    navigator.push(StatsInsightsScreen((state as StatsScreenState.Success).reading.allTitles))
+                },
             )
         }
     }
