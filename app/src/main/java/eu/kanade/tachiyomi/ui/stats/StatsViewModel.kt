@@ -9,7 +9,7 @@ import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.presentation.more.stats.data.DailyActivity
-import eu.kanade.presentation.more.stats.data.StatsData
+import eu.kanade.presentation.more.stats.data.Reading
 import eu.kanade.presentation.more.stats.data.TopTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,12 +83,12 @@ class StatsViewModel(
                 .sortedByDescending { it.durationMs }
                 .take(5)
 
-            val readingStats = StatsData.Reading(
+            val readingStats = Reading(
                 totalReadDuration = getTotalReadDuration.await(),
                 trackedDuration = sessions.sumOf { it.durationMs },
                 sessionCount = sessions.size,
                 activeDays = sessionsWithDates.map { it.second }.distinct().size,
-                chaptersRead = sessions.map { it.first.chapterId }.distinct().size,
+                chaptersRead = sessions.map { it.chapterId }.distinct().size,
                 dailyActivity = dailyActivity,
                 topTitles = topTitles,
             )
