@@ -9,8 +9,10 @@ import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.presentation.more.stats.data.DailyActivity
+import eu.kanade.presentation.more.stats.data.HourlyActivity
 import eu.kanade.presentation.more.stats.data.Reading
 import eu.kanade.presentation.more.stats.data.TopTitle
+import eu.kanade.presentation.more.stats.data.WeekdayActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,8 +20,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import tachiyomi.domain.history.interactor.GetTotalReadDuration
 import tachiyomi.domain.history.repository.HistoryRepository
-import tachiyomi.domain.library.model.LibraryManga
-import tachiyomi.domain.manga.interactor.GetLibraryManga
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -30,7 +30,6 @@ import java.util.Locale
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 class StatsViewModel(
-    private val getLibraryManga: GetLibraryManga,
     private val getTotalReadDuration: GetTotalReadDuration,
     private val historyRepository: HistoryRepository,
 ) : ViewModel() {
@@ -41,56 +40,63 @@ class StatsViewModel(
     init {
         viewModelScope.launch(Dispatchers.IO) {
             val sessions = historyRepository.getReadingSessions()
-            val libraryById = getLibraryManga.await()
-                .distinctBy { it.id }
-                .associateBy { it.id }
-
+            val titleHistory = historyRepository.getTitleEngagement()
             val zone = ZoneId.systemDefault()
             val today = LocalDate.now(zone)
             val firstDay = today.minusDays(6)
-            val formatter = DateTimeFormatter.ofPattern("EEE", Locale.getDefault())
+            val dayFormatter = DateTimeFormatter.ofPattern("EEE", Locale.getDefault())
 
-            val sessionsWithDates = sessions.map { session ->
-                session to Instant.ofEpochMilli(session.startedAt.toEpochMilliseconds())
-                    .atZone(zone)
-                    .toLocalDate()
+            val datedSessions = sessions.map { session ->
+                val start = Instant.ofEpochMilli(session.startedAt.toEpochMilliseconds()).atZone(zone)
+                session to start
             }
 
-            val dailyTotals = sessionsWithDates
-                .filter { (_, date) -> !date.isBefore(firstDay) && !date.isAfter(today) }
-                .groupBy { (_, date) -> date }
+            val dailyTotals = datedSessions
+                .filter { (_, date) ->
+                    val day = date.toLocalDate()
+                    !day.isBefore(firstDay) && !day.isAfter(today)
+                }
+                .groupBy { it.second.toLocalDate() }
                 .mapValues { (_, entries) -> entries.sumOf { it.first.durationMs } }
 
             val dailyActivity = (0L..6L).map { offset ->
                 val date = firstDay.plusDays(offset)
-                DailyActivity(
-                    dayLabel = date.format(formatter),
-                    durationMs = dailyTotals[date] ?: 0L,
-                )
+                DailyActivity(date.format(dayFormatter), dailyTotals[date] ?: 0L)
             }
 
-            val topTitles = sessions
-                .groupBy { it.mangaId }
-                .map { (mangaId, titleSessions) ->
-                    val title = libraryById[mangaId]?.manga?.title ?: "Unknown title"
-                    TopTitle(
-                        title = title,
-                        durationMs = titleSessions.sumOf { it.durationMs },
-                        sessionCount = titleSessions.size,
-                    )
-                }
-                .filterNot { it.title == "Unknown title" }
-                .sortedByDescending { it.durationMs }
-                .take(5)
+            val weekdayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+            val weekdayTotals = datedSessions.groupBy { it.second.dayOfWeek.value }
+                .mapValues { (_, entries) -> entries.sumOf { it.first.durationMs } }
+            val weekdayActivity = (1..7).map { day ->
+                WeekdayActivity(weekdayNames[day - 1], weekdayTotals[day] ?: 0L)
+            }
+
+            val hourlyCounts = datedSessions.groupBy { it.second.hour }
+                .mapValues { (_, entries) -> entries.size }
+            val hourlyActivity = (0..23).map { hour ->
+                HourlyActivity(hour, hourlyCounts[hour] ?: 0)
+            }
+
+            val allTitles = titleHistory.map { title ->
+                TopTitle(
+                    mangaId = title.mangaId,
+                    title = title.title,
+                    durationMs = title.durationMs,
+                    historyChapters = title.historyChapters,
+                    lastReadAtMillis = title.lastReadAt?.toEpochMilliseconds(),
+                )
+            }
 
             val readingStats = Reading(
                 totalReadDuration = getTotalReadDuration.await(),
                 trackedDuration = sessions.sumOf { it.durationMs },
                 sessionCount = sessions.size,
-                activeDays = sessionsWithDates.map { it.second }.distinct().size,
-                chaptersRead = sessions.map { it.chapterId }.distinct().size,
+                activeDays = datedSessions.map { it.second.toLocalDate() }.distinct().size,
+                chaptersRead = titleHistory.sumOf { it.historyChapters },
                 dailyActivity = dailyActivity,
-                topTitles = topTitles,
+                weekdayActivity = weekdayActivity,
+                hourlyActivity = hourlyActivity,
+                allTitles = allTitles,
             )
 
             state.update { StatsScreenState.Success(reading = readingStats) }
