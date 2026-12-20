@@ -25,6 +25,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +53,8 @@ fun StatsScreenContent(
     state: StatsScreenState.Success,
     paddingValues: PaddingValues,
     onTitleClick: (Long) -> Unit,
+    onCalendarClick: () -> Unit,
+    onSessionsClick: () -> Unit,
 ) {
     val data = state.reading
     val context = LocalContext.current
@@ -129,7 +133,7 @@ fun StatsScreenContent(
         }
         SectionCard("Reading activity", "Tracked reading time • choose a period") {
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                Modifier.fillMaxWidth().horizontalScroll(calendarScrollState),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 listOf("7D", "30D", "90D", "1Y", "All").forEach { option ->
@@ -144,6 +148,25 @@ fun StatsScreenContent(
         }
         SectionCard("Activity calendar", "Last year • tap a day for its recorded time") {
             ActivityCalendar(data.activityDays, selectedCalendarDay, onDaySelected = { selectedCalendarDay = it })
+            Text(
+                "View full calendar  →",
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onCalendarClick).padding(vertical = 4.dp),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+        SectionCard("Reading sessions", "Your recorded reading sessions") {
+            Text(
+                "${data.detailedSessions.size} recorded sessions",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                "View session history  →",
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onSessionsClick).padding(vertical = 4.dp),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelLarge,
+            )
         }
         SectionCard("Weekly pattern", "Tracked reading time by weekday • selected period") {
             DurationBarChart(filteredWeekdays)
@@ -331,7 +354,7 @@ private fun HourlyChart(activity: List<Pair<Int, Int>>) {
 
 
 @Composable
-private fun ActivityCalendar(
+fun ActivityCalendar(
     days: List<eu.kanade.presentation.more.stats.data.ActivityDay>,
     selectedDay: Long?,
     onDaySelected: (Long) -> Unit,
@@ -356,6 +379,20 @@ private fun ActivityCalendar(
             ?.coerceAtLeast(1L) ?: 1L
     }
     val formatter = remember { DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.getDefault()) }
+    val calendarScrollState = rememberScrollState()
+    val density = LocalDensity.current
+    LaunchedEffect(selectedYear, weeks, today) {
+        if (selectedYear == today.year) {
+            val currentWeek = weeks.indexOfFirst { week ->
+                week.any { it.year == today.year && it.month == today.month }
+            }
+            if (currentWeek >= 0) {
+                calendarScrollState.animateScrollTo(with(density) { (currentWeek * 15).dp.roundToPx() })
+            }
+        } else {
+            calendarScrollState.scrollTo(0)
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             Modifier.fillMaxWidth(),
@@ -397,7 +434,7 @@ private fun ActivityCalendar(
             weeks.forEach { week ->
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     val monthLabel = week.firstOrNull { it.dayOfMonth == 1 && it.year == selectedYear }
-                        ?.month?.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault())
+                        ?.month?.getDisplayName(java.time.format.TextStyle.SHORT, Locale.ENGLISH)?.take(3)
                     Box(Modifier.height(15.dp).width(12.dp), contentAlignment = Alignment.CenterStart) {
                         if (monthLabel != null) {
                             Text(monthLabel, fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
