@@ -759,7 +759,9 @@ class ReaderViewModel(
                         startedAt = startedAt.toEpochMilliseconds(),
                         endedAt = endTime.toEpochMilliseconds(),
                         durationMs = sessionReadDuration,
-                        // Current page is a position, not a count of pages actually read. Keep unknown until page deltas are tracked.\n                        pageCount = 0,
+                        // Current page is a position, not a count of pages actually read.
+                        // Keep unknown until page deltas are tracked.
+                        pageCount = 0,
                     )
                 } catch (e: Exception) {
                     logcat(LogPriority.ERROR, e)
