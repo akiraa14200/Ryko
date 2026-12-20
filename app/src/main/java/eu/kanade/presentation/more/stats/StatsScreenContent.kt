@@ -61,7 +61,13 @@ fun StatsScreenContent(
     var selectedCalendarDay by remember { mutableStateOf<Long?>(null) }
     val zone = remember { ZoneId.systemDefault() }
     val today = remember { LocalDate.now(zone) }
-    val rangeDays = when (selectedRange) { "7D" -> 7L; "30D" -> 30L; "90D" -> 90L; "1Y" -> 365L; else -> Long.MAX_VALUE }
+    val rangeDays = when (selectedRange) {
+        "7D" -> 7L
+        "30D" -> 30L
+        "90D" -> 90L
+        "1Y" -> 365L
+        else -> Long.MAX_VALUE
+    }
     val rangeStart = if (rangeDays == Long.MAX_VALUE) LocalDate.MIN else today.minusDays(rangeDays - 1)
     val filteredSessions = remember(data.sessionActivity, selectedRange) {
         data.sessionActivity.filter { session ->
@@ -75,7 +81,9 @@ fun StatsScreenContent(
     val filteredWeekdays = remember(filteredSessions) {
         val totals = filteredSessions.groupBy { Instant.ofEpochMilli(it.startedAtMillis).atZone(zone).dayOfWeek.value }
             .mapValues { (_, items) -> items.sumOf { it.durationMs } }
-        listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").mapIndexed { index, label -> label to (totals[index + 1] ?: 0L) }
+        listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").mapIndexed { index, label ->
+            label to (totals[index + 1] ?: 0L)
+        }
     }
     val filteredHours = remember(filteredSessions) {
         val counts = filteredSessions.groupBy { Instant.ofEpochMilli(it.startedAtMillis).atZone(zone).hour }
@@ -97,9 +105,17 @@ fun StatsScreenContent(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("LIFETIME READING TIME", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "LIFETIME READING TIME",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Text(totalDuration, style = MaterialTheme.typography.headlineLarge)
-                Text("Accumulated from saved chapter history", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Accumulated from saved chapter history",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MetricPill("Sessions", data.sessionCount.toString())
                     MetricPill("Active days", data.activeDays.toString())
@@ -111,9 +127,16 @@ fun StatsScreenContent(
             }
         }
         SectionCard("Reading activity", "Tracked reading time • choose a period") {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 listOf("7D", "30D", "90D", "1Y", "All").forEach { option ->
-                    FilterChip(selected = selectedRange == option, onClick = { selectedRange = option }, label = { Text(option) })
+                    FilterChip(
+                        selected = selectedRange == option,
+                        onClick = { selectedRange = option },
+                        label = { Text(option) },
+                    )
                 }
             }
             ActivityChart(filteredDays)
@@ -127,14 +150,21 @@ fun StatsScreenContent(
         SectionCard("When you read", "Session starts by local hour • selected period") { HourlyChart(filteredHours) }
         SectionCard("Title engagement", "All titles ranked by saved history duration") {
             if (data.allTitles.isEmpty()) {
-                Text("Titles will appear here after reading history is recorded.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Titles will appear here after reading history is recorded.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             } else {
-                data.allTitles.forEachIndexed { index, title -> TitleRow(index + 1, title, onClick = { onTitleClick(title.mangaId) }) }
+                data.allTitles.forEachIndexed { index, title ->
+                    TitleRow(index + 1, title, onClick = { onTitleClick(title.mangaId) })
+                }
             }
         }
         SectionCard("Data coverage", "How these statistics are calculated") {
             Text(
-                "Lifetime time and title rankings use saved chapter history. Daily, weekday and hourly charts use tracked sessions collected after session tracking was added. Older history cannot be assigned to exact days.",
+                "Lifetime time and title rankings use saved chapter history. Daily, weekday and hourly charts use " +
+                    "tracked sessions collected after session tracking was added. Older history cannot be assigned " +
+                    "to exact days.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -152,7 +182,11 @@ private fun SectionCard(title: String, subtitle: String, content: @Composable ()
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             content()
         }
@@ -189,10 +223,22 @@ private fun ActivityChart(activity: List<eu.kanade.presentation.more.stats.data.
         days.last().dayLabel to days.sumOf { it.durationMs }
     }
     val maxDuration = buckets.maxOfOrNull { it.second }?.coerceAtLeast(1L) ?: 1L
-    Row(Modifier.fillMaxWidth().height(132.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+    Row(
+        Modifier.fillMaxWidth().height(132.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
         buckets.forEach { (label, duration) ->
-            Column(Modifier.weight(1f).height(132.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                val targetHeight = if (duration == 0L) 4.dp else (12f + duration.toFloat() / maxDuration.toFloat() * 82f).dp
+            Column(
+                Modifier.weight(1f).height(132.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Bottom,
+            ) {
+                val targetHeight = if (duration == 0L) {
+                    4.dp
+                } else {
+                    (12f + duration.toFloat() / maxDuration.toFloat() * 82f).dp
+                }
                 val barHeight by animateDpAsState(targetHeight, label = "reading-activity-bar")
                 Box(Modifier.fillMaxWidth(0.62f).height(barHeight)
                     .clip(RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp))
@@ -210,12 +256,23 @@ private fun DurationBarChart(values: List<Pair<String, Long>>) {
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         values.forEach { (label, duration) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Box(Modifier.weight(1f).height(9.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surface)) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Box(
+                    Modifier.weight(1f).height(9.dp).clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.surface),
+                ) {
                     Box(Modifier.fillMaxWidth((duration.toFloat() / max.toFloat()).coerceIn(0f, 1f))
                         .height(9.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
                 }
-                Text(duration.toDuration(DurationUnit.MILLISECONDS).toDurationString(LocalContext.current, fallback = "0m"), style = MaterialTheme.typography.labelSmall)
+                Text(
+                    duration.toDuration(DurationUnit.MILLISECONDS)
+                        .toDurationString(LocalContext.current, fallback = "0m"),
+                    style = MaterialTheme.typography.labelSmall,
+                )
             }
         }
     }
@@ -224,9 +281,17 @@ private fun DurationBarChart(values: List<Pair<String, Long>>) {
 @Composable
 private fun HourlyChart(activity: List<Pair<Int, Int>>) {
     val max = activity.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1
-    Row(Modifier.fillMaxWidth().height(112.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
+    Row(
+        Modifier.fillMaxWidth().height(112.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
         activity.forEach { item ->
-            Column(Modifier.weight(1f).height(112.dp), verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                Modifier.weight(1f).height(112.dp),
+                verticalArrangement = Arrangement.Bottom,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 Box(Modifier.fillMaxWidth(0.75f)
                     .height(if (item.second == 0) 3.dp else (5f + 70f * item.second / max).dp)
                     .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
@@ -284,18 +349,31 @@ private fun ActivityCalendar(
             if (day != null) {
                 val date = LocalDate.ofEpochDay(epochDay)
                 Text(
-                    "${date.format(formatter)} · ${day.durationMs.toDuration(DurationUnit.MILLISECONDS).toDurationString(LocalContext.current, fallback = "0m")}",
+                    "${date.format(formatter)} · " +
+                        day.durationMs.toDuration(DurationUnit.MILLISECONDS)
+                            .toDurationString(LocalContext.current, fallback = "0m"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Less", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "Less",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             listOf(0.10f, 0.35f, 0.60f, 0.85f, 1f).forEach { alpha ->
-                Box(Modifier.size(11.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = alpha)))
+                Box(
+                    Modifier.size(11.dp).clip(RoundedCornerShape(2.dp))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = alpha)),
+                )
             }
-            Text("More", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "More",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -308,11 +386,25 @@ private fun TitleRow(rank: Int, title: TopTitle, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(rank.toString().padStart(2, '0'), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
-        MangaCover.Book(title.manga, modifier = Modifier.width(48.dp), contentDescription = title.title, shape = RoundedCornerShape(7.dp), onClick = onClick)
+        Text(
+            rank.toString().padStart(2, '0'),
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.titleMedium,
+        )
+        MangaCover.Book(
+            title.manga,
+            modifier = Modifier.width(48.dp),
+            contentDescription = title.title,
+            shape = RoundedCornerShape(7.dp),
+            onClick = onClick,
+        )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
-            Text("${title.historyChapters} history chapters", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "${title.historyChapters} history chapters",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         Text(title.durationMs.toDuration(DurationUnit.MILLISECONDS).toDurationString(context, fallback = "0m"),
             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
