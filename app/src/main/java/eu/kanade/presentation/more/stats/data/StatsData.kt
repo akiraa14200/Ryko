@@ -2,8 +2,6 @@ package eu.kanade.presentation.more.stats.data
 
 import tachiyomi.domain.manga.model.Manga
 
-import tachiyomi.domain.manga.model.Manga
-
 data class Reading(
     val totalReadDuration: Long,
     val trackedDuration: Long,
