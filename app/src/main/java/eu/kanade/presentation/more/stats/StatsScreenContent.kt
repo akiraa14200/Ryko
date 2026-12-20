@@ -72,7 +72,7 @@ fun StatsScreenContent(
     val filteredSessions = remember(data.sessionActivity, selectedRange) {
         data.sessionActivity.filter { session ->
             val date = Instant.ofEpochMilli(session.startedAtMillis).atZone(zone).toLocalDate()
-            rangeDays == Long.MAX_VALUE || !date.isBefore(rangeStart)
+            !date.isAfter(today) && (rangeDays == Long.MAX_VALUE || !date.isBefore(rangeStart))
         }
     }
     val filteredDays = remember(data.activityDays, selectedRange) {
