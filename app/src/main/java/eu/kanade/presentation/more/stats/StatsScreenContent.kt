@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.roundToPx
 import eu.kanade.presentation.manga.components.MangaCover
 import androidx.compose.ui.unit.sp
 import java.time.Instant
@@ -133,7 +134,7 @@ fun StatsScreenContent(
         }
         SectionCard("Reading activity", "Tracked reading time • choose a period") {
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(calendarScrollState),
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 listOf("7D", "30D", "90D", "1Y", "All").forEach { option ->
@@ -418,7 +419,7 @@ fun ActivityCalendar(
             )
         }
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            Modifier.fillMaxWidth().horizontalScroll(calendarScrollState),
             horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Column(
