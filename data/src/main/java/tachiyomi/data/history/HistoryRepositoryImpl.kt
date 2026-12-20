@@ -58,7 +58,19 @@ class HistoryRepositoryImpl(
         }.awaitAsList()
     }
 
-    override suspend fun getTitleEngagement(): List<TitleEngagement> {\n        return database.historyQueries.getTitleEngagement { mangaId, title, durationMs, historyChapters, lastReadAt ->\n            TitleEngagement(\n                mangaId = mangaId,\n                title = title,\n                durationMs = durationMs,\n                historyChapters = historyChapters.toInt(),\n                lastReadAt = lastReadAt,\n            )\n        }.awaitAsList()\n    }\n\n    override suspend fun insertReadingSession(
+    override suspend fun getTitleEngagement(): List<TitleEngagement> {
+        return database.historyQueries.getTitleEngagement { mangaId, title, durationMs, historyChapters, lastReadAt ->
+            TitleEngagement(
+                mangaId = mangaId,
+                title = title,
+                durationMs = durationMs,
+                historyChapters = historyChapters.toInt(),
+                lastReadAt = lastReadAt,
+            )
+        }.awaitAsList()
+    }
+
+    override suspend fun insertReadingSession(
         mangaId: Long,
         chapterId: Long,
         startedAt: Long,
