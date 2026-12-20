@@ -8,6 +8,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.more.stats.StatsScreenContent
+import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
@@ -42,7 +43,17 @@ class StatsScreen : Screen() {
             StatsScreenContent(
                 state = state as StatsScreenState.Success,
                 paddingValues = paddingValues,
-                onTitleClick = { navigator.push(MangaScreen(it)) },
+                onTitleClick = { mangaId ->
+                    val reading = (state as StatsScreenState.Success).reading
+                    val title = reading.allTitles.firstOrNull { it.mangaId == mangaId } ?: return@StatsScreenContent
+                    navigator.push(StatsTitleAnalyticsScreen(title, reading.detailedSessions.filter { it.mangaId == mangaId }))
+                },
+                onCalendarClick = {
+                    navigator.push(StatsCalendarScreen((state as StatsScreenState.Success).reading.activityDays))
+                },
+                onSessionsClick = {
+                    navigator.push(StatsSessionHistoryScreen((state as StatsScreenState.Success).reading.detailedSessions))
+                },
             )
         }
     }
