@@ -65,6 +65,7 @@ fun StatsScreenContent(
         data.totalReadDuration.toDuration(DurationUnit.MILLISECONDS).toDurationString(context, fallback = "0m")
     }
     var selectedRange by remember { mutableStateOf("30D") }
+    var titleSort by remember { mutableStateOf("Time") }
     var selectedCalendarDay by remember { mutableStateOf<Long?>(null) }
     val zone = remember { ZoneId.systemDefault() }
     val today = remember { LocalDate.now(zone) }
@@ -186,14 +187,31 @@ fun StatsScreenContent(
                 style = MaterialTheme.typography.labelLarge,
             )
         }
-        SectionCard("Title engagement", "All titles ranked by saved history duration") {
-            if (data.allTitles.isEmpty()) {
+        SectionCard("Title engagement", "Explore and rank titles from saved reading history") {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                listOf("Time", "Chapters", "Recent").forEach { option ->
+                    FilterChip(
+                        selected = titleSort == option,
+                        onClick = { titleSort = option },
+                        label = { Text(option) },
+                    )
+                }
+            }
+            val rankedTitles = when (titleSort) {
+                "Chapters" -> data.allTitles.sortedByDescending { it.historyChapters }
+                "Recent" -> data.allTitles.sortedByDescending { it.lastReadAtMillis ?: 0L }
+                else -> data.allTitles.sortedByDescending { it.durationMs }
+            }
+            if (rankedTitles.isEmpty()) {
                 Text(
                     "Titles will appear here after reading history is recorded.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                data.allTitles.forEachIndexed { index, title ->
+                rankedTitles.forEachIndexed { index, title ->
                     TitleRow(index + 1, title, onClick = { onTitleClick(title.mangaId) })
                 }
             }
