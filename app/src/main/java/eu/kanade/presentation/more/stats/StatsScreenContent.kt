@@ -79,7 +79,9 @@ fun StatsScreenContent(
         data.activityDays.filter { rangeDays == Long.MAX_VALUE || it.epochDay >= rangeStart.toEpochDay() }
     }
     val filteredWeekdays = remember(filteredSessions) {
-        val totals = filteredSessions.groupBy { Instant.ofEpochMilli(it.startedAtMillis).atZone(zone).dayOfWeek.value }
+        val totals = filteredSessions.groupBy {
+            Instant.ofEpochMilli(it.startedAtMillis).atZone(zone).dayOfWeek.value
+        }
             .mapValues { (_, items) -> items.sumOf { it.durationMs } }
         listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").mapIndexed { index, label ->
             label to (totals[index + 1] ?: 0L)
@@ -147,7 +149,10 @@ fun StatsScreenContent(
         SectionCard("Weekly pattern", "Tracked reading time by weekday • selected period") {
             DurationBarChart(filteredWeekdays)
         }
-        SectionCard("When you read", "Session starts by local hour • selected period") { HourlyChart(filteredHours) }
+        SectionCard(
+            "When you read",
+            "Session starts by local hour • selected period",
+        ) { HourlyChart(filteredHours) }
         SectionCard("Title engagement", "All titles ranked by saved history duration") {
             if (data.allTitles.isEmpty()) {
                 Text(
@@ -210,7 +215,11 @@ private fun MetricCard(label: String, value: String, modifier: Modifier = Modifi
     Card(modifier = modifier, shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Text(value, style = MaterialTheme.typography.titleLarge)
         }
     }
@@ -255,7 +264,10 @@ private fun DurationBarChart(values: List<Pair<String, Long>>) {
     val max = values.maxOfOrNull { it.second }?.coerceAtLeast(1L) ?: 1L
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         values.forEach { (label, duration) ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Text(
                     label,
                     style = MaterialTheme.typography.labelSmall,
@@ -295,7 +307,12 @@ private fun HourlyChart(activity: List<Pair<Int, Int>>) {
                 Box(Modifier.fillMaxWidth(0.75f)
                     .height(if (item.second == 0) 3.dp else (5f + 70f * item.second / max).dp)
                     .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = if (item.second == 0) 0.25f else 1f)))
+                    .background(
+                        MaterialTheme.colorScheme.primary.copy(
+                            alpha = if (item.second == 0) 0.25f else 1f,
+                        ),
+                    ),
+                )
             }
         }
     }
@@ -325,8 +342,13 @@ private fun ActivityCalendar(
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             listOf("M", "T", "W", "T", "F", "S", "S").forEach {
-                Text(it, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    it,
+                    modifier = Modifier.weight(1f),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         days.chunked(7).forEach { week ->
@@ -344,7 +366,10 @@ private fun ActivityCalendar(
                         contentAlignment = Alignment.Center,
                     ) {
                         if (selectedDay == day.epochDay) {
-                            Box(Modifier.fillMaxWidth().height(2.dp).background(MaterialTheme.colorScheme.onPrimary))
+                            Box(
+                                Modifier.fillMaxWidth().height(2.dp)
+                                    .background(MaterialTheme.colorScheme.onPrimary),
+                            )
                         }
                     }
                 }
@@ -389,7 +414,10 @@ private fun ActivityCalendar(
 private fun TitleRow(rank: Int, title: TopTitle, onClick: () -> Unit) {
     val context = LocalContext.current
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(vertical = 5.dp),
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
