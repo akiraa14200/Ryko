@@ -37,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.roundToPx
 import eu.kanade.presentation.manga.components.MangaCover
 import androidx.compose.ui.unit.sp
 import java.time.Instant
