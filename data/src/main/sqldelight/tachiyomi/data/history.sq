@@ -55,3 +55,16 @@ ON CONFLICT(chapter_id) DO UPDATE SET
 getReadDuration:
 SELECT coalesce(sum(read_duration), 0)
 FROM history;
+
+
+getTitleEngagement:
+SELECT
+    manga.id AS manga_id,
+    manga.remote_title AS title,
+    coalesce(sum(history.read_duration), 0) AS duration_ms,
+    count(history.chapter_id) AS history_chapters,
+    max(history.read_at) AS last_read_at
+FROM history
+INNER JOIN manga ON manga.id = history.manga_id
+GROUP BY manga.id, manga.remote_title
+ORDER BY duration_ms DESC;
