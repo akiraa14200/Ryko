@@ -1,6 +1,7 @@
 package eu.kanade.presentation.more.stats
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.manga.components.MangaCover
+import tachiyomi.domain.manga.model.Manga
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.more.stats.data.DailyActivity
 import eu.kanade.presentation.more.stats.data.HourlyActivity
@@ -34,7 +39,11 @@ import kotlin.time.DurationUnit
 import kotlin.time.toDuration
 
 @Composable
-fun StatsScreenContent(state: StatsScreenState.Success, paddingValues: PaddingValues) {
+fun StatsScreenContent(
+    state: StatsScreenState.Success,
+    paddingValues: PaddingValues,
+    onTitleClick: (Long) -> Unit,
+) {
     val data = state.reading
     val context = LocalContext.current
     val totalDuration = remember(data.totalReadDuration) {
@@ -77,7 +86,7 @@ fun StatsScreenContent(state: StatsScreenState.Success, paddingValues: PaddingVa
             if (data.allTitles.isEmpty()) {
                 Text("Titles will appear here after reading history is recorded.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                data.allTitles.forEachIndexed { index, title -> TitleRow(index + 1, title) }
+                data.allTitles.forEachIndexed { index, title -> TitleRow(index + 1, title, onClick = { onTitleClick(title.mangaId) }) }
             }
         }
         SectionCard("Data coverage", "How these statistics are calculated") {
@@ -185,10 +194,15 @@ private fun HourlyChart(activity: List<HourlyActivity>) {
 }
 
 @Composable
-private fun TitleRow(rank: Int, title: TopTitle) {
+private fun TitleRow(rank: Int, title: TopTitle, onClick: () -> Unit) {
     val context = LocalContext.current
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         Text(rank.toString().padStart(2, '0'), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
+        MangaCover.Book(title.manga, modifier = Modifier.width(48.dp), contentDescription = title.title, shape = RoundedCornerShape(7.dp), onClick = onClick)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
             Text("${title.historyChapters} history chapters", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
