@@ -43,7 +43,7 @@ class StatsViewModel(
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
-            val sessions = historyRepository.getReadingSessions()
+            val sessions = historyRepository.getReadingSessions().filter { it.durationMs > 0L }
             val titleHistory = historyRepository.getTitleEngagement()
             val zone = ZoneId.systemDefault()
             val today = LocalDate.now(zone)
@@ -52,20 +52,30 @@ class StatsViewModel(
 
             val datedSessions = sessions.map { session ->
                 val start = Instant.ofEpochMilli(session.startedAt.toEpochMilliseconds()).atZone(zone)
-                session to start
+                val end = Instant.ofEpochMilli(session.endedAt.toEpochMilliseconds()).atZone(zone)
+                Triple(session, start, end)
             }
 
-            val dailyTotals = datedSessions
-                .filter { (_, date) ->
-                    val day = date.toLocalDate()
-                    !day.isBefore(firstDay) && !day.isAfter(today)
-                }
-                .groupBy { it.second.toLocalDate() }
-                .mapValues { (_, entries) -> entries.sumOf { it.first.durationMs } }
+            // Attribute a session across every local date it overlaps. The stored duration
+            // remains monotonic-clock duration; wall-clock overlap is used only to distribute
+            // that duration across dates for calendar and weekday reporting.
+            val dailyEntries = datedSessions.flatMap { (session, start, end) ->
+                distributeSessionAcrossDates(
+                    start = start.toInstant(),
+                    end = end.toInstant(),
+                    durationMs = session.durationMs,
+                    zone = zone,
+                ).entries.map { it.key to it.value }
+            }
+            val allDailyTotals = dailyEntries
+                .filter { (date, duration) -> !date.isAfter(today) && duration > 0L }
+                .groupBy({ it.first }, { it.second })
+                .mapValues { (_, durations) -> durations.sum() }
 
-            val allDailyTotals = datedSessions.groupBy { it.second.toLocalDate() }
-                .mapValues { (_, entries) -> entries.sumOf { it.first.durationMs } }
-            val firstTrackedDate = datedSessions.minOfOrNull { it.second.toLocalDate() } ?: today
+            val dailyTotals = allDailyTotals.filter { (date, _) ->
+                !date.isBefore(firstDay) && !date.isAfter(today)
+            }
+            val firstTrackedDate = allDailyTotals.keys.minOrNull() ?: today
             val calendarStart = firstTrackedDate.withDayOfYear(1)
             val activityDays = (0L..java.time.temporal.ChronoUnit.DAYS.between(calendarStart, today)).map { offset ->
                 val date = calendarStart.plusDays(offset)
@@ -78,8 +88,9 @@ class StatsViewModel(
             }
 
             val weekdayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-            val weekdayTotals = datedSessions.groupBy { it.second.dayOfWeek.value }
-                .mapValues { (_, entries) -> entries.sumOf { it.first.durationMs } }
+            val weekdayTotals = allDailyTotals.entries
+                .groupBy { it.key.dayOfWeek.value }
+                .mapValues { (_, entries) -> entries.sumOf { it.value } }
             val weekdayActivity = (1..7).map { day ->
                 WeekdayActivity(weekdayNames[day - 1], weekdayTotals[day] ?: 0L)
             }
@@ -105,14 +116,14 @@ class StatsViewModel(
                 totalReadDuration = getTotalReadDuration.await(),
                 trackedDuration = sessions.sumOf { it.durationMs },
                 sessionCount = sessions.size,
-                activeDays = datedSessions.map { it.second.toLocalDate() }.distinct().size,
+                activeDays = allDailyTotals.size,
                 chaptersRead = titleHistory.sumOf { it.historyChapters },
                 dailyActivity = dailyActivity,
                 weekdayActivity = weekdayActivity,
                 hourlyActivity = hourlyActivity,
                 allTitles = allTitles,
                 activityDays = activityDays,
-                sessionActivity = datedSessions.map { (session, start) ->
+                sessionActivity = datedSessions.map { (session, start, _) ->
                     SessionActivity(start.toInstant().toEpochMilli(), session.durationMs)
                 },
             )
@@ -120,4 +131,46 @@ class StatsViewModel(
             state.update { StatsScreenState.Success(reading = readingStats) }
         }
     }
+}
+
+/**
+ * Splits a monotonic measured session duration across local calendar dates using
+ * the corresponding wall-clock interval. If wall time is invalid or reversed
+ * (for example, the device clock was adjusted), the duration is conservatively
+ * assigned to the recorded start date rather than inventing a multi-day span.
+ */
+private fun distributeSessionAcrossDates(
+    start: Instant,
+    end: Instant,
+    durationMs: Long,
+    zone: ZoneId,
+): Map<LocalDate, Long> {
+    if (durationMs <= 0L) return emptyMap()
+
+    val startDate = start.atZone(zone).toLocalDate()
+    val wallDurationMs = end.toEpochMilli() - start.toEpochMilli()
+    if (wallDurationMs <= 0L) return mapOf(startDate to durationMs)
+
+    val allocations = linkedMapOf<LocalDate, Long>()
+    var cursor = start
+    var allocated = 0L
+
+    while (cursor < end) {
+        val date = cursor.atZone(zone).toLocalDate()
+        val nextMidnight = date.plusDays(1).atStartOfDay(zone).toInstant()
+        val segmentEnd = if (nextMidnight < end) nextMidnight else end
+        val segmentMs = (segmentEnd.toEpochMilli() - cursor.toEpochMilli()).coerceAtLeast(0L)
+        val share = if (segmentEnd == end) {
+            durationMs - allocated
+        } else {
+            (durationMs.toDouble() * segmentMs.toDouble() / wallDurationMs.toDouble()).toLong()
+                .coerceAtLeast(0L)
+        }
+        allocations[date] = (allocations[date] ?: 0L) + share
+        allocated += share
+        if (segmentEnd <= cursor) break
+        cursor = segmentEnd
+    }
+
+    return allocations
 }
