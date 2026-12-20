@@ -2,6 +2,8 @@ package eu.kanade.presentation.more.stats.data
 
 import tachiyomi.domain.manga.model.Manga
 
+import tachiyomi.domain.manga.model.Manga
+
 data class Reading(
     val totalReadDuration: Long,
     val trackedDuration: Long,
@@ -12,6 +14,8 @@ data class Reading(
     val weekdayActivity: List<WeekdayActivity>,
     val hourlyActivity: List<HourlyActivity>,
     val allTitles: List<TopTitle>,
+    val activityDays: List<ActivityDay>,
+    val sessionActivity: List<SessionActivity>,
 )
 
 data class DailyActivity(
@@ -36,4 +40,15 @@ data class TopTitle(
     val historyChapters: Int,
     val lastReadAtMillis: Long?,
     val manga: Manga?,
+)
+
+data class ActivityDay(
+    val epochDay: Long,
+    val dayLabel: String,
+    val durationMs: Long,
+)
+
+data class SessionActivity(
+    val startedAtMillis: Long,
+    val durationMs: Long,
 )

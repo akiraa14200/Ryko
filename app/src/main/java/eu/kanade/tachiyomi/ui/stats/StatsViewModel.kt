@@ -61,6 +61,14 @@ class StatsViewModel(
                 .groupBy { it.second.toLocalDate() }
                 .mapValues { (_, entries) -> entries.sumOf { it.first.durationMs } }
 
+            val allDailyTotals = datedSessions.groupBy { it.second.toLocalDate() }
+                .mapValues { (_, entries) -> entries.sumOf { it.first.durationMs } }
+            val calendarStart = today.minusDays(364).let { it.minusDays((it.dayOfWeek.value - 1).toLong()) }
+            val activityDays = (0L..java.time.temporal.ChronoUnit.DAYS.between(calendarStart, today)).map { offset ->
+                val date = calendarStart.plusDays(offset)
+                ActivityDay(date.toEpochDay(), date.format(dayFormatter), allDailyTotals[date] ?: 0L)
+            }
+
             val dailyActivity = (0L..6L).map { offset ->
                 val date = firstDay.plusDays(offset)
                 DailyActivity(date.format(dayFormatter), dailyTotals[date] ?: 0L)
@@ -100,6 +108,10 @@ class StatsViewModel(
                 weekdayActivity = weekdayActivity,
                 hourlyActivity = hourlyActivity,
                 allTitles = allTitles,
+                activityDays = activityDays,
+                sessionActivity = datedSessions.map { (session, start) ->
+                    SessionActivity(start.toInstant().toEpochMilli(), session.durationMs)
+                },
             )
 
             state.update { StatsScreenState.Success(reading = readingStats) }

@@ -2,6 +2,9 @@ package eu.kanade.presentation.more.stats
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,9 +21,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +38,11 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.manga.components.MangaCover
 import tachiyomi.domain.manga.model.Manga
 import androidx.compose.ui.unit.sp
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import eu.kanade.presentation.more.stats.data.DailyActivity
 import eu.kanade.presentation.more.stats.data.HourlyActivity
 import eu.kanade.presentation.more.stats.data.TopTitle
@@ -48,6 +61,31 @@ fun StatsScreenContent(
     val context = LocalContext.current
     val totalDuration = remember(data.totalReadDuration) {
         data.totalReadDuration.toDuration(DurationUnit.MILLISECONDS).toDurationString(context, fallback = "0m")
+    }
+    var selectedRange by remember { mutableStateOf("30D") }
+    var selectedCalendarDay by remember { mutableStateOf<Long?>(null) }
+    val zone = remember { ZoneId.systemDefault() }
+    val today = remember { LocalDate.now(zone) }
+    val rangeDays = when (selectedRange) { "7D" -> 7L; "30D" -> 30L; "90D" -> 90L; "1Y" -> 365L; else -> Long.MAX_VALUE }
+    val rangeStart = if (rangeDays == Long.MAX_VALUE) LocalDate.MIN else today.minusDays(rangeDays - 1)
+    val filteredSessions = remember(data.sessionActivity, selectedRange) {
+        data.sessionActivity.filter { session ->
+            val date = Instant.ofEpochMilli(session.startedAtMillis).atZone(zone).toLocalDate()
+            rangeDays == Long.MAX_VALUE || !date.isBefore(rangeStart)
+        }
+    }
+    val filteredDays = remember(data.activityDays, selectedRange) {
+        data.activityDays.filter { rangeDays == Long.MAX_VALUE || it.epochDay >= rangeStart.toEpochDay() }
+    }
+    val filteredWeekdays = remember(filteredSessions) {
+        val totals = filteredSessions.groupBy { Instant.ofEpochMilli(it.startedAtMillis).atZone(zone).dayOfWeek.value }
+            .mapValues { (_, items) -> items.sumOf { it.durationMs } }
+        listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").mapIndexed { index, label -> label to (totals[index + 1] ?: 0L) }
+    }
+    val filteredHours = remember(filteredSessions) {
+        val counts = filteredSessions.groupBy { Instant.ofEpochMilli(it.startedAtMillis).atZone(zone).hour }
+            .mapValues { (_, items) -> items.size }
+        (0..23).map { it to (counts[it] ?: 0) }
     }
     val trackedDuration = remember(data.trackedDuration) {
         data.trackedDuration.toDuration(DurationUnit.MILLISECONDS).toDurationString(context, fallback = "0m")
@@ -77,11 +115,21 @@ fun StatsScreenContent(
                 }
             }
         }
-        SectionCard("Reading activity", "Last 7 days • tracked sessions") { ActivityChart(data.dailyActivity) }
-        SectionCard("Weekly pattern", "Total tracked reading time by weekday") {
-            DurationBarChart(data.weekdayActivity.map { it.dayLabel to it.durationMs })
+        SectionCard("Reading activity", "Tracked reading time • choose a period") {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("7D", "30D", "90D", "1Y", "All").forEach { option ->
+                    FilterChip(selected = selectedRange == option, onClick = { selectedRange = option }, label = { Text(option) })
+                }
+            }
+            ActivityChart(filteredDays)
         }
-        SectionCard("When you read", "Session starts by local hour") { HourlyChart(data.hourlyActivity) }
+        SectionCard("Activity calendar", "Last year • tap a day for its recorded time") {
+            ActivityCalendar(data.activityDays, selectedCalendarDay, onDaySelected = { selectedCalendarDay = it })
+        }
+        SectionCard("Weekly pattern", "Tracked reading time by weekday • selected period") {
+            DurationBarChart(filteredWeekdays)
+        }
+        SectionCard("When you read", "Session starts by local hour • selected period") { HourlyChart(filteredHours) }
         SectionCard("Title engagement", "All titles ranked by saved history duration") {
             if (data.allTitles.isEmpty()) {
                 Text("Titles will appear here after reading history is recorded.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -140,7 +188,7 @@ private fun MetricCard(label: String, value: String, modifier: Modifier = Modifi
 }
 
 @Composable
-private fun ActivityChart(activity: List<DailyActivity>) {
+private fun ActivityChart(activity: List<eu.kanade.presentation.more.stats.data.ActivityDay>) {
     val maxDuration = activity.maxOfOrNull { it.durationMs }?.coerceAtLeast(1L) ?: 1L
     Row(Modifier.fillMaxWidth().height(132.dp), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.Bottom) {
         activity.forEach { day ->
@@ -150,7 +198,7 @@ private fun ActivityChart(activity: List<DailyActivity>) {
                     .clip(RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp))
                     .background(MaterialTheme.colorScheme.primary))
                 Spacer(Modifier.height(8.dp))
-                Text(day.dayLabel, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(day.dayLabel.take(1), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -174,21 +222,77 @@ private fun DurationBarChart(values: List<Pair<String, Long>>) {
 }
 
 @Composable
-private fun HourlyChart(activity: List<HourlyActivity>) {
-    val max = activity.maxOfOrNull { it.sessionCount }?.coerceAtLeast(1) ?: 1
+private fun HourlyChart(activity: List<Pair<Int, Int>>) {
+    val max = activity.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1
     Row(Modifier.fillMaxWidth().height(112.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
         activity.forEach { item ->
             Column(Modifier.weight(1f).height(112.dp), verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.fillMaxWidth(0.75f)
-                    .height(if (item.sessionCount == 0) 3.dp else (5f + 70f * item.sessionCount / max).dp)
+                    .height(if (item.second == 0) 3.dp else (5f + 70f * item.second / max).dp)
                     .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = if (item.sessionCount == 0) 0.25f else 1f)))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = if (item.second == 0) 0.25f else 1f)))
             }
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         listOf("00", "06", "12", "18", "23").forEach {
             Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+
+@Composable
+private fun ActivityCalendar(
+    days: List<eu.kanade.presentation.more.stats.data.ActivityDay>,
+    selectedDay: Long?,
+    onDaySelected: (Long) -> Unit,
+) {
+    val maxDuration = days.maxOfOrNull { it.durationMs }?.coerceAtLeast(1L) ?: 1L
+    val formatter = remember { DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault()) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            listOf("M", "T", "W", "T", "F", "S", "S").forEach {
+                Text(it, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        days.chunked(7).forEach { week ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                week.forEach { day ->
+                    val intensity = (day.durationMs.toFloat() / maxDuration).coerceIn(0f, 1f)
+                    val alpha = if (day.durationMs == 0L) 0.10f else 0.22f + intensity * 0.78f
+                    Box(
+                        Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(3.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = alpha))
+                            .clickable { onDaySelected(day.epochDay) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (selectedDay == day.epochDay) {
+                            Box(Modifier.fillMaxWidth().height(2.dp).background(MaterialTheme.colorScheme.onPrimary))
+                        }
+                    }
+                }
+                repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        selectedDay?.let { epochDay ->
+            val day = days.firstOrNull { it.epochDay == epochDay }
+            if (day != null) {
+                val date = LocalDate.ofEpochDay(epochDay)
+                Text(
+                    "${date.format(formatter)} · ${day.durationMs.toDuration(DurationUnit.MILLISECONDS).toDurationString(LocalContext.current, fallback = "0m")}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Less", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            listOf(0.10f, 0.35f, 0.60f, 0.85f, 1f).forEach { alpha ->
+                Box(Modifier.size(11.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = alpha)))
+            }
+            Text("More", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
