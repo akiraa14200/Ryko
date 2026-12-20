@@ -258,7 +258,10 @@ private fun ActivityCalendar(
             }
         }
         days.chunked(7).forEach { week ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 week.forEach { day ->
                     val intensity = (day.durationMs.toFloat() / maxDuration).coerceIn(0f, 1f)
                     val alpha = if (day.durationMs == 0L) 0.10f else 0.22f + intensity * 0.78f
