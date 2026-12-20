@@ -10,6 +10,7 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.presentation.more.stats.data.ActivityDay
 import eu.kanade.presentation.more.stats.data.SessionActivity
+import eu.kanade.presentation.more.stats.data.DetailedSession
 import eu.kanade.presentation.more.stats.data.DailyActivity
 import eu.kanade.presentation.more.stats.data.HourlyActivity
 import eu.kanade.presentation.more.stats.data.Reading
@@ -126,6 +127,18 @@ class StatsViewModel(
                 sessionActivity = datedSessions.map { (session, start, _) ->
                     SessionActivity(start.toInstant().toEpochMilli(), session.durationMs)
                 },
+                detailedSessions = sessions.map { session ->
+                    DetailedSession(
+                        id = session.id,
+                        mangaId = session.mangaId,
+                        mangaTitle = getManga.await(session.mangaId)?.title ?: "Unknown title",
+                        chapterId = session.chapterId,
+                        startedAtMillis = session.startedAt.toEpochMilliseconds(),
+                        endedAtMillis = session.endedAt.toEpochMilliseconds(),
+                        durationMs = session.durationMs,
+                        pageCount = session.pageCount,
+                    )
+                }.sortedByDescending { it.startedAtMillis },
             )
 
             state.update { StatsScreenState.Success(reading = readingStats) }
