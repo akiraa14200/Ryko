@@ -16,6 +16,7 @@ import tachiyomi.domain.history.model.History
 import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.domain.history.model.ReadingSession
+import tachiyomi.domain.history.model.TitleEngagement
 import tachiyomi.domain.history.repository.HistoryRepository
 
 @Inject
@@ -57,7 +58,7 @@ class HistoryRepositoryImpl(
         }.awaitAsList()
     }
 
-    override suspend fun insertReadingSession(
+    override suspend fun getTitleEngagement(): List<TitleEngagement> {\n        return database.historyQueries.getTitleEngagement { mangaId, title, durationMs, historyChapters, lastReadAt ->\n            TitleEngagement(\n                mangaId = mangaId,\n                title = title,\n                durationMs = durationMs,\n                historyChapters = historyChapters.toInt(),\n                lastReadAt = lastReadAt,\n            )\n        }.awaitAsList()\n    }\n\n    override suspend fun insertReadingSession(
         mangaId: Long,
         chapterId: Long,
         startedAt: Long,
