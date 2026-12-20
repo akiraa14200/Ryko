@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +49,7 @@ import eu.kanade.presentation.more.stats.data.TopTitle
 import eu.kanade.presentation.util.toDurationString
 import kotlin.time.DurationUnit
 import kotlin.time.toDuration
+import kotlinx.coroutines.flow.first
 
 @Composable
 fun StatsScreenContent(
@@ -387,8 +389,10 @@ fun ActivityCalendar(
             val currentWeek = weeks.indexOfFirst { week ->
                 week.any { it.year == today.year && it.month == today.month }
             }
-            if (currentWeek >= 0) {
-                calendarScrollState.animateScrollTo(with(density) { (currentWeek * 15).dp.roundToPx() })
+            if (currentWeek > 0) {
+                val target = with(density) { (currentWeek * 15).dp.roundToPx() }
+                snapshotFlow { calendarScrollState.maxValue }.first { it > 0 }
+                calendarScrollState.animateScrollTo(target.coerceAtMost(calendarScrollState.maxValue))
             }
         } else {
             calendarScrollState.scrollTo(0)
