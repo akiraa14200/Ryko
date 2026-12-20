@@ -337,75 +337,120 @@ private fun ActivityCalendar(
     selectedDay: Long?,
     onDaySelected: (Long) -> Unit,
 ) {
-    val maxDuration = days.maxOfOrNull { it.durationMs }?.coerceAtLeast(1L) ?: 1L
-    val formatter = remember { DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault()) }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            listOf("M", "T", "W", "T", "F", "S", "S").forEach {
-                Text(
-                    it,
-                    modifier = Modifier.weight(1f),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+    val today = remember { LocalDate.now() }
+    val firstYear = remember(days, today) {
+        days.minOfOrNull { LocalDate.ofEpochDay(it.epochDay).year } ?: today.year
+    }
+    var selectedYear by remember { mutableStateOf(today.year) }
+    val yearDays = remember(days) { days.associateBy { it.epochDay } }
+    val yearStart = LocalDate.of(selectedYear, 1, 1)
+    val yearEnd = if (selectedYear == today.year) today else LocalDate.of(selectedYear, 12, 31)
+    val calendarStart = yearStart.minusDays((yearStart.dayOfWeek.value - 1).toLong())
+    val calendarEnd = yearEnd.plusDays((7 - yearEnd.dayOfWeek.value).toLong())
+    val weeks = remember(calendarStart, calendarEnd) {
+        val count = java.time.temporal.ChronoUnit.WEEKS.between(calendarStart, calendarEnd).toInt()
+        (0..count).map { week -> (0..6).map { day -> calendarStart.plusDays((week * 7L) + day) } }
+    }
+    val maxDuration = remember(yearDays, selectedYear, weeks) {
+        weeks.flatten().filter { it.year == selectedYear }
+            .maxOfOrNull { yearDays[it.toEpochDay()]?.durationMs ?: 0L }
+            ?.coerceAtLeast(1L) ?: 1L
+    }
+    val formatter = remember { DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.getDefault()) }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                "‹",
+                modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                    .clickable(enabled = selectedYear > firstYear) { selectedYear-- }
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.titleLarge,
+                color = if (selectedYear > firstYear) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f),
+            )
+            Text(selectedYear.toString(), style = MaterialTheme.typography.titleMedium)
+            Text(
+                "›",
+                modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                    .clickable(enabled = selectedYear < today.year) { selectedYear++ }
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.titleLarge,
+                color = if (selectedYear < today.year) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f),
+            )
         }
-        days.chunked(7).forEach { week ->
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Column(
+                Modifier.padding(top = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                week.forEach { day ->
-                    val intensity = (day.durationMs.toFloat() / maxDuration).coerceIn(0f, 1f)
-                    val alpha = if (day.durationMs == 0L) 0.10f else 0.22f + intensity * 0.78f
-                    Box(
-                        Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(3.dp))
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = alpha))
-                            .clickable { onDaySelected(day.epochDay) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (selectedDay == day.epochDay) {
-                            Box(
-                                Modifier.fillMaxWidth().height(2.dp)
-                                    .background(MaterialTheme.colorScheme.onPrimary),
-                            )
+                listOf("M", "", "W", "", "F", "", "").forEach { label ->
+                    Box(Modifier.size(width = 12.dp, height = 12.dp), contentAlignment = Alignment.Center) {
+                        Text(label, fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            weeks.forEach { week ->
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    val monthLabel = week.firstOrNull { it.dayOfMonth <= 7 && it.year == selectedYear }
+                        ?.month?.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault())
+                    Box(Modifier.height(15.dp).width(12.dp), contentAlignment = Alignment.CenterStart) {
+                        if (monthLabel != null) {
+                            Text(monthLabel, fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    week.forEach { date ->
+                        val inYear = date.year == selectedYear && !date.isAfter(today)
+                        val activity = yearDays[date.toEpochDay()]
+                        val duration = if (inYear) activity?.durationMs ?: 0L else 0L
+                        val intensity = (duration.toFloat() / maxDuration).coerceIn(0f, 1f)
+                        val alpha = if (!inYear) 0f else if (duration == 0L) 0.10f else 0.22f + intensity * 0.78f
+                        Box(
+                            Modifier.size(12.dp).clip(RoundedCornerShape(2.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = alpha))
+                                .then(if (inYear) Modifier.clickable { onDaySelected(date.toEpochDay()) } else Modifier),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selectedDay == date.toEpochDay()) {
+                                Box(
+                                    Modifier.size(8.dp).clip(RoundedCornerShape(1.dp))
+                                        .background(MaterialTheme.colorScheme.onPrimary),
+                                )
+                            }
                         }
                     }
                 }
-                repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
             }
         }
         selectedDay?.let { epochDay ->
-            val day = days.firstOrNull { it.epochDay == epochDay }
-            if (day != null) {
-                val date = LocalDate.ofEpochDay(epochDay)
+            val date = LocalDate.ofEpochDay(epochDay)
+            if (date.year == selectedYear) {
+                val activity = yearDays[epochDay]
+                val duration = activity?.durationMs ?: 0L
                 Text(
                     "${date.format(formatter)} · " +
-                        day.durationMs.toDuration(DurationUnit.MILLISECONDS)
-                            .toDurationString(LocalContext.current, fallback = "0m"),
+                        duration.toDuration(DurationUnit.MILLISECONDS)
+                            .toDurationString(LocalContext.current, fallback = "0m") +
+                        if (duration > 0L) " · reading activity" else " · no tracked reading",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "Less",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text("Less", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             listOf(0.10f, 0.35f, 0.60f, 0.85f, 1f).forEach { alpha ->
                 Box(
                     Modifier.size(11.dp).clip(RoundedCornerShape(2.dp))
                         .background(MaterialTheme.colorScheme.primary.copy(alpha = alpha)),
                 )
             }
-            Text(
-                "More",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text("More", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
