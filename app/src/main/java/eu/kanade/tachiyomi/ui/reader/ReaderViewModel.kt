@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.reader
 
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -195,6 +196,15 @@ class ReaderViewModel(
      * The time the chapter was started reading
      */
     private var chapterReadStartTime: Instant? = null
+
+    /**
+     * Monotonic start time for the active reading interval. Unlike wall-clock time,
+     * elapsedRealtime is not affected by manual clock or network time changes.
+     */
+    private var chapterReadStartElapsedRealtime: Long? = null
+
+    // History writes can be triggered by both chapter changes and activity lifecycle callbacks.
+    private val historyWrites = Mutex()
 
     // Serializes the progress writes, which outlive the reader, so they are applied in order
     private val progressWrites = Mutex()
@@ -725,6 +735,7 @@ class ReaderViewModel(
 
     fun restartReadTimer() {
         chapterReadStartTime = Clock.System.now()
+        chapterReadStartElapsedRealtime = SystemClock.elapsedRealtime()
     }
 
     /**
@@ -737,17 +748,27 @@ class ReaderViewModel(
 
     /**
      * Saves the chapter last read history if incognito mode isn't on.
+     *
+     * Duration comes from the monotonic clock so wall-clock adjustments cannot create
+     * negative or unexpectedly large reading sessions. Wall-clock instants are retained
+     * for calendar placement and human-readable timestamps.
      */
-    private suspend fun updateHistory() {
+    private suspend fun updateHistory() = historyWrites.withLock {
         saveChapterProgress()
         getCurrentChapter()?.let { readerChapter ->
-            if (incognitoMode) return@let
-
             val chapterId = readerChapter.chapter.id
             val endTime = Clock.System.now()
+            val endElapsedRealtime = SystemClock.elapsedRealtime()
             val startedAt = chapterReadStartTime
-            val sessionReadDuration = startedAt?.let { (endTime - it).inWholeMilliseconds } ?: 0L
+            val startedElapsedRealtime = chapterReadStartElapsedRealtime
             chapterReadStartTime = null
+            chapterReadStartElapsedRealtime = null
+
+            if (incognitoMode) return@let
+
+            val sessionReadDuration = startedElapsedRealtime
+                ?.let { (endElapsedRealtime - it).coerceAtLeast(0L) }
+                ?: 0L
 
             upsertHistory.await(HistoryUpdate(chapterId, endTime, sessionReadDuration))
 
