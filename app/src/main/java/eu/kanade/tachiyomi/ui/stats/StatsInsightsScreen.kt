@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.presentation.more.stats.data.TopTitle
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.toDurationString
@@ -172,8 +174,9 @@ class StatsInsightsScreen(
                 if (listedTitles.isEmpty()) {
                     Text("No titles match this breakdown.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
+                    val maxDuration = listedTitles.maxOfOrNull { it.durationMs }?.coerceAtLeast(1L) ?: 1L
                     listedTitles.forEachIndexed { index, title ->
-                        InsightTitleRow(index + 1, title)
+                        InsightTitleRow(index + 1, title, maxDuration)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -203,26 +206,37 @@ private fun InsightDonut(buckets: List<InsightBucket>) {
 }
 
 @Composable
-private fun InsightTitleRow(rank: Int, title: TopTitle) {
+private fun InsightTitleRow(rank: Int, title: TopTitle, maxDuration: Long) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val duration = title.durationMs.toDuration(DurationUnit.MILLISECONDS).toDurationString(context, fallback = "0m")
+    val engagement = (title.durationMs.toFloat() / maxDuration.toFloat()).coerceIn(0f, 1f)
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(13.dp),
+            Modifier.fillMaxWidth().padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(11.dp),
         ) {
             Text("#$rank", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title.title, style = MaterialTheme.typography.bodyMedium)
-                Text("${title.historyChapters} chapters", style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            MangaCover.Book(
+                title.manga,
+                modifier = Modifier.width(54.dp),
+                contentDescription = title.title,
+                shape = RoundedCornerShape(8.dp),
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(title.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("${title.historyChapters} chapters", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(duration, style = MaterialTheme.typography.labelMedium)
+                }
+                Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                    Box(Modifier.fillMaxWidth(engagement).height(5.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+                }
             }
-            Text(duration, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
