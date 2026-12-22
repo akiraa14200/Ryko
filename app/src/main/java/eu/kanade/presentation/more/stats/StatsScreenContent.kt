@@ -278,35 +278,68 @@ private fun MetricCard(label: String, value: String, modifier: Modifier = Modifi
 
 @Composable
 private fun ActivityChart(activity: List<eu.kanade.presentation.more.stats.data.ActivityDay>) {
+    val context = LocalContext.current
     val bucketSize = if (activity.size > 45) 7 else 1
-    val buckets = activity.chunked(bucketSize).map { days ->
-        days.last().dayLabel to days.sumOf { it.durationMs }
+    val buckets = remember(activity, bucketSize) {
+        activity.chunked(bucketSize).map { days ->
+            Triple(days.first().dayLabel, days.last().dayLabel, days.sumOf { it.durationMs })
+        }
     }
-    val maxDuration = buckets.maxOfOrNull { it.second }?.coerceAtLeast(1L) ?: 1L
-    Row(
-        Modifier.fillMaxWidth().height(132.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        buckets.forEach { (label, duration) ->
-            Column(
-                Modifier.weight(1f).height(132.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Bottom,
-            ) {
-                val targetHeight = if (duration == 0L) {
-                    4.dp
-                } else {
-                    (12f + duration.toFloat() / maxDuration.toFloat() * 82f).dp
+    var selectedBucket by remember(activity) { mutableStateOf<Int?>(null) }
+    val maxDuration = buckets.maxOfOrNull { it.third }?.coerceAtLeast(1L) ?: 1L
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().height(132.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            buckets.forEachIndexed { index, bucket ->
+                Column(
+                    Modifier.weight(1f).height(132.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .clickable { selectedBucket = if (selectedBucket == index) null else index },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom,
+                ) {
+                    val targetHeight = if (bucket.third == 0L) {
+                        4.dp
+                    } else {
+                        (12f + bucket.third.toFloat() / maxDuration.toFloat() * 82f).dp
+                    }
+                    val barHeight by animateDpAsState(targetHeight, label = "reading-activity-bar")
+                    Box(
+                        Modifier.fillMaxWidth(if (selectedBucket == index) 0.82f else 0.62f)
+                            .height(barHeight)
+                            .clip(RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp))
+                            .background(
+                                if (selectedBucket == index) MaterialTheme.colorScheme.secondary
+                                else MaterialTheme.colorScheme.primary,
+                            ),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        bucket.first.take(1),
+                        fontSize = 11.sp,
+                        color = if (selectedBucket == index) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                val barHeight by animateDpAsState(targetHeight, label = "reading-activity-bar")
-                Box(Modifier.fillMaxWidth(0.62f).height(barHeight)
-                    .clip(RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp))
-                    .background(MaterialTheme.colorScheme.primary))
-                Spacer(Modifier.height(8.dp))
-                Text(label.take(1), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        selectedBucket?.let { index ->
+            val bucket = buckets[index]
+            val period = if (bucket.first == bucket.second) bucket.first else "${bucket.first} – ${bucket.second}"
+            Text(
+                "$period · " + bucket.third.toDuration(DurationUnit.MILLISECONDS)
+                    .toDurationString(context, fallback = "0m"),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        } ?: Text(
+            "Tap a bar to inspect its tracked reading time.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
