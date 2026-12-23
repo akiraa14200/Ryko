@@ -49,7 +49,8 @@ internal class MangaAiringRepository(private val context: Context) {
             }
 
             val current = mapping ?: return@forEach
-            if (current.refresh_after == null || current.refresh_after <= now) {
+            val refreshAfter = current.refresh_after
+            if (refreshAfter == null || refreshAfter <= now) {
                 val chapters = runCatching { api.getRecentChapters(current.mangadex_id, 30) }.getOrNull()
                 if (chapters != null) {
                     chapters.forEach { chapter ->
