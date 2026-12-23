@@ -188,15 +188,24 @@ class StatsInsightsScreen(
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text("Engagement comparison", style = MaterialTheme.typography.titleMedium)
-                            Text("Compare the leading titles in this selection.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                "Compare the leading titles in this selection.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("Time", "Chapters").forEach { option ->
                                 FilterChip(selected = comparisonMetric == option, onClick = { comparisonMetric = option }, label = { Text(option) })
                             }
                         }
-                        val comparisonTitles = listedTitles.sortedByDescending { if (comparisonMetric == "Time") it.durationMs else it.historyChapters.toLong() }.take(5)
-                        val maxValue = comparisonTitles.maxOfOrNull { if (comparisonMetric == "Time") it.durationMs else it.historyChapters.toLong() }?.coerceAtLeast(1L) ?: 1L
+                        val comparisonTitles = listedTitles
+                            .sortedByDescending {
+                                if (comparisonMetric == "Time") it.durationMs else it.historyChapters.toLong()
+                            }.take(5)
+                        val maxValue = comparisonTitles.maxOfOrNull {
+                            if (comparisonMetric == "Time") it.durationMs else it.historyChapters.toLong()
+                        }?.coerceAtLeast(1L) ?: 1L
                         if (comparisonTitles.isEmpty()) {
                             Text("No title data available for comparison.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
@@ -204,9 +213,24 @@ class StatsInsightsScreen(
                                 val value = if (comparisonMetric == "Time") title.durationMs else title.historyChapters.toLong()
                                 val fraction = (value.toFloat() / maxValue.toFloat()).coerceIn(0f, 1f)
                                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
                                         Text("${index + 1}. ${title.title}", modifier = Modifier.weight(1f), maxLines = 1, style = MaterialTheme.typography.bodySmall)
-                                        Text(if (comparisonMetric == "Time") value.toDuration(DurationUnit.MILLISECONDS).toDurationString(androidx.compose.ui.platform.LocalContext.current, fallback = "0m") else "$value chapters", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(
+                                            if (comparisonMetric == "Time") {
+                                                value.toDuration(DurationUnit.MILLISECONDS).toDurationString(
+                                                    androidx.compose.ui.platform.LocalContext.current,
+                                                    fallback = "0m",
+                                                )
+                                            } else {
+                                                "$value chapters"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                     }
                                     Box(Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceVariant)) {
                                         Box(Modifier.fillMaxWidth(fraction).height(7.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
