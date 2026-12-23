@@ -202,6 +202,10 @@ class ReaderViewModel(
      * elapsedRealtime is not affected by manual clock or network time changes.
      */
     private var chapterReadStartElapsedRealtime: Long? = null
+    private var chapterReadSessionChapterId: Long? = null
+    private var readerIsForeground = false
+    private var chapterTransitionInProgress = true
+    private var timerStartJob: Job? = null
 
     private data class ReadingSessionSnapshot(
         val chapterId: Long,
@@ -383,6 +387,10 @@ class ReaderViewModel(
 
                 chapterList = loadChapterList()
                 loadChapter(loader!!, chapterList.first { chapterId == it.chapter.id })
+                synchronized(this@ReaderViewModel) {
+                    chapterTransitionInProgress = false
+                }
+                startReadTimerWhenReady()
             } catch (e: Throwable) {
                 if (e is CancellationException) {
                     throw e
@@ -437,8 +445,12 @@ class ReaderViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             logcat { "Loading ${chapter.chapter.url}" }
 
+            synchronized(this@ReaderViewModel) {
+                chapterTransitionInProgress = true
+                timerStartJob?.cancel()
+                timerStartJob = null
+            }
             updateHistory()
-            restartReadTimer()
 
             try {
                 loadChapter(loader, chapter)
@@ -447,6 +459,11 @@ class ReaderViewModel(
                     throw e
                 }
                 logcat(LogPriority.ERROR, e)
+            } finally {
+                synchronized(this@ReaderViewModel) {
+                    chapterTransitionInProgress = false
+                }
+                startReadTimerWhenReady()
             }
         }
     }
@@ -459,8 +476,14 @@ class ReaderViewModel(
 
         logcat { "Loading adjacent ${chapter.chapter.url}" }
 
+        synchronized(this) {
+            chapterTransitionInProgress = true
+            timerStartJob?.cancel()
+            timerStartJob = null
+        }
         mutableState.update { it.copy(isLoadingAdjacentChapter = true) }
         try {
+            updateHistory()
             withContext(Dispatchers.IO) {
                 loadChapter(loader, chapter)
             }
@@ -470,7 +493,11 @@ class ReaderViewModel(
             }
             logcat(LogPriority.ERROR, e)
         } finally {
+            synchronized(this) {
+                chapterTransitionInProgress = false
+            }
             mutableState.update { it.copy(isLoadingAdjacentChapter = false) }
+            startReadTimerWhenReady()
         }
     }
 
@@ -740,10 +767,46 @@ class ReaderViewModel(
         updateChapter.awaitAll(duplicateUnreadChapters)
     }
 
+    /**
+     * Marks the reader as foreground-active. Timing begins only after the selected page
+     * has actually reached Ready, so chapter and image loading are excluded.
+     */
     @Synchronized
     fun restartReadTimer() {
-        chapterReadStartTime = Clock.System.now()
-        chapterReadStartElapsedRealtime = SystemClock.elapsedRealtime()
+        readerIsForeground = true
+        startReadTimerWhenReady()
+    }
+
+    @Synchronized
+    private fun startReadTimerWhenReady() {
+        if (!readerIsForeground || chapterTransitionInProgress || chapterReadStartElapsedRealtime != null) return
+        timerStartJob?.cancel()
+        timerStartJob = viewModelScope.launch {
+            val chapter = state.first { it.currentChapter != null }.currentChapter ?: return@launch
+            val loadedState = chapter.stateFlow.first {
+                it is ReaderChapter.State.Loaded || it is ReaderChapter.State.Error
+            }
+            val pages = (loadedState as? ReaderChapter.State.Loaded)?.pages ?: return@launch
+            val page = pages.getOrNull(chapter.requestedPage.coerceIn(0, pages.lastIndex))
+                ?: return@launch
+            val pageState = page.statusFlow.first {
+                it == Page.State.Ready || it is Page.State.Error
+            }
+            if (pageState != Page.State.Ready) return@launch
+
+            synchronized(this@ReaderViewModel) {
+                if (
+                    readerIsForeground &&
+                    !chapterTransitionInProgress &&
+                    chapterReadStartElapsedRealtime == null &&
+                    getCurrentChapter()?.chapter?.id == chapter.chapter.id
+                ) {
+                    chapterReadSessionChapterId = chapter.chapter.id
+                    chapterReadStartTime = Clock.System.now()
+                    chapterReadStartElapsedRealtime = SystemClock.elapsedRealtime()
+                }
+            }
+        }
     }
 
     /**
@@ -753,20 +816,21 @@ class ReaderViewModel(
      */
     @Synchronized
     private fun takeReadingSessionSnapshot(): ReadingSessionSnapshot? {
-        val readerChapter = getCurrentChapter() ?: return null
+        val sessionChapterId = chapterReadSessionChapterId ?: return null
         val endedAt = Clock.System.now()
         val endedElapsedRealtime = SystemClock.elapsedRealtime()
         val startedAt = chapterReadStartTime
         val startedElapsedRealtime = chapterReadStartElapsedRealtime
         chapterReadStartTime = null
         chapterReadStartElapsedRealtime = null
+        chapterReadSessionChapterId = null
 
         val durationMs = startedElapsedRealtime
             ?.let { (endedElapsedRealtime - it).coerceAtLeast(0L) }
             ?: 0L
 
         return ReadingSessionSnapshot(
-            chapterId = readerChapter.chapter.id,
+            chapterId = sessionChapterId,
             startedAt = startedAt,
             endedAt = endedAt,
             durationMs = durationMs,
@@ -777,6 +841,11 @@ class ReaderViewModel(
      * Saves the chapter last read history on the app scope, so it's written even when the reader is closing.
      */
     fun saveHistory() {
+        synchronized(this) {
+            readerIsForeground = false
+            timerStartJob?.cancel()
+            timerStartJob = null
+        }
         val snapshot = takeReadingSessionSnapshot()
         appScope.launch(Dispatchers.Main.immediate) { updateHistory(snapshot) }
     }
