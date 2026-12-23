@@ -45,7 +45,7 @@ class HistoryRepositoryImpl(
     }
 
     override suspend fun getReadingSessions(): List<ReadingSession> {
-        return database.reading_sessionQueries.getReadingSessions { id, mangaId, chapterId, startedAt, endedAt, durationMs, pageCount ->
+        return database.reading_sessionQueries.getReadingSessions { id, mangaId, chapterId, startedAt, endedAt, durationMs, _ ->
             ReadingSession(
                 id = id,
                 mangaId = mangaId,
@@ -75,7 +75,6 @@ class HistoryRepositoryImpl(
         startedAt: Long,
         endedAt: Long,
         durationMs: Long,
-        pageCount: Int,
     ) {
         if (durationMs <= 0L) return
         database.reading_sessionQueries.insertReadingSession(
@@ -84,7 +83,6 @@ class HistoryRepositoryImpl(
             startedAt = startedAt,
             endedAt = endedAt,
             durationMs = durationMs,
-            pageCount = pageCount.toLong(),
         )
     }
 
