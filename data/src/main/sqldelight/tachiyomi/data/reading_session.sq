@@ -7,17 +7,18 @@ CREATE TABLE reading_session(
     duration_ms INTEGER NOT NULL,
     page_count INTEGER NOT NULL DEFAULT 0,
     is_active INTEGER NOT NULL DEFAULT 0,
+    visit_id INTEGER NOT NULL DEFAULT 0,
     FOREIGN KEY(manga_id) REFERENCES manga (id) ON DELETE CASCADE,
     FOREIGN KEY(chapter_id) REFERENCES chapter (id) ON DELETE CASCADE
 );
 
 insertReadingSession:
-INSERT INTO reading_session(manga_id, chapter_id, started_at, ended_at, duration_ms, page_count, is_active)
-VALUES (:mangaId, :chapterId, :startedAt, :endedAt, :durationMs, 0, 0);
+INSERT INTO reading_session(manga_id, chapter_id, started_at, ended_at, duration_ms, page_count, is_active, visit_id)
+VALUES (:mangaId, :chapterId, :startedAt, :endedAt, :durationMs, 0, 0, :visitId);
 
 startReadingSession:
-INSERT INTO reading_session(manga_id, chapter_id, started_at, ended_at, duration_ms, page_count, is_active)
-VALUES (:mangaId, :chapterId, :startedAt, :startedAt, 0, 0, 1);
+INSERT INTO reading_session(manga_id, chapter_id, started_at, ended_at, duration_ms, page_count, is_active, visit_id)
+VALUES (:mangaId, :chapterId, :startedAt, :startedAt, 0, 0, 1, :visitId);
 
 checkpointReadingSession:
 UPDATE reading_session
@@ -25,6 +26,7 @@ SET ended_at = :endedAt, duration_ms = :durationMs
 WHERE manga_id = :mangaId
 AND chapter_id = :chapterId
 AND started_at = :startedAt
+AND visit_id = :visitId
 AND is_active = 1;
 
 finishReadingSession:
@@ -33,13 +35,14 @@ SET ended_at = :endedAt, duration_ms = :durationMs, is_active = 0
 WHERE manga_id = :mangaId
 AND chapter_id = :chapterId
 AND started_at = :startedAt
+AND visit_id = :visitId
 AND is_active = 1;
 
 finalizeInterruptedReadingSessions:
 UPDATE reading_session SET is_active = 0 WHERE is_active = 1;
 
 getReadingSessions:
-SELECT id, manga_id, chapter_id, started_at, ended_at, duration_ms, page_count
+SELECT id, manga_id, chapter_id, started_at, ended_at, duration_ms, page_count, visit_id
 FROM reading_session
 ORDER BY started_at DESC;
 
