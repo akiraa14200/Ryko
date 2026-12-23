@@ -121,7 +121,7 @@ fun StatsScreenContent(
                 )
                 Text(totalDuration, style = MaterialTheme.typography.headlineLarge)
                 Text(
-                    "Accumulated from saved chapter history",
+                    "Accumulated from finalized reading sessions",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -130,7 +130,7 @@ fun StatsScreenContent(
                     MetricPill("Active days", data.activeDays.toString())
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MetricCard("Chapters in history", data.chaptersRead.toString(), Modifier.weight(1f))
+                    MetricCard("Tracked chapters", data.chaptersRead.toString(), Modifier.weight(1f))
                     MetricCard("Tracked session time", trackedDuration, Modifier.weight(1f))
                 }
             }
