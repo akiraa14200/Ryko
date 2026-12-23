@@ -1,0 +1,28 @@
+CREATE TABLE anilist_mangadex_mapping(
+    anilist_id INTEGER NOT NULL PRIMARY KEY,
+    mangadex_id TEXT NOT NULL UNIQUE,
+    matched_title TEXT NOT NULL,
+    verified_at INTEGER NOT NULL,
+    last_refresh_at INTEGER,
+    refresh_after INTEGER
+);
+
+CREATE INDEX anilist_mangadex_refresh_index
+ON anilist_mangadex_mapping(refresh_after);
+
+CREATE TABLE mangadex_release_cache(
+    chapter_id TEXT NOT NULL PRIMARY KEY,
+    anilist_id INTEGER NOT NULL,
+    chapter_label TEXT,
+    volume_label TEXT,
+    chapter_title TEXT,
+    language TEXT NOT NULL,
+    release_at INTEGER,
+    timestamp_source TEXT,
+    uploaded_at INTEGER,
+    scanlation_group TEXT,
+    FOREIGN KEY(anilist_id) REFERENCES anilist_mangadex_mapping(anilist_id) ON DELETE CASCADE
+);
+
+CREATE INDEX mangadex_release_anilist_time_index
+ON mangadex_release_cache(anilist_id, release_at DESC);
