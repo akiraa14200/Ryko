@@ -64,7 +64,10 @@ class StatsInsightsScreen(
         var selectedBucket by remember { mutableStateOf<String?>(null) }
         var comparisonMetric by remember { mutableStateOf("Time") }
         val statusBuckets = remember(titles) {
-            val labels = listOf("Ongoing", "Completed", "Licensed", "Publishing finished", "Cancelled", "On hiatus", "Unknown")
+            val labels = listOf(
+                "Ongoing", "Completed", "Licensed", "Publishing finished",
+                "Cancelled", "On hiatus", "Unknown",
+            )
             val colors = listOf(
                 Color(0xFF54C9B5), Color(0xFF5D9CEC), Color(0xFF9B83E8),
                 Color(0xFFE6B45C), Color(0xFFE47F87), Color(0xFF58B8D8), Color(0xFF89919D),
@@ -85,7 +88,13 @@ class StatsInsightsScreen(
             }.groupBy({ it.first }, { it.second })
             grouped.entries.sortedByDescending { it.value.size }.take(12).mapIndexed { index, entry ->
                 val matching = entry.value.distinctBy { it.mangaId }
-                InsightBucket(entry.key, matching.size, matching.sumOf { it.durationMs }, palette[index % palette.size], matching)
+                InsightBucket(
+                    entry.key,
+                    matching.size,
+                    matching.sumOf { it.durationMs },
+                    palette[index % palette.size],
+                    matching,
+                )
             }
         }
         val buckets = if (view == "Status") statusBuckets else genreBuckets
@@ -129,20 +138,29 @@ class StatsInsightsScreen(
                     ) {
                         Text("${titles.size} titles with reading history", style = MaterialTheme.typography.titleMedium)
                         if (buckets.isEmpty()) {
-                            Text("Not enough title metadata to build this chart.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                "Not enough title metadata to build this chart.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         } else {
                             InsightDonut(buckets)
                             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 buckets.forEach { bucket ->
                                     Row(
                                         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                                            .clickable { selectedBucket = if (selectedBucket == bucket.label) null else bucket.label }
+                                            .clickable {
+                                                selectedBucket = if (selectedBucket == bucket.label) null else bucket.label
+                                            }
                                             .padding(vertical = 3.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(9.dp),
                                     ) {
                                         Box(Modifier.size(10.dp).clip(CircleShape).background(bucket.color))
-                                        Text(bucket.label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                        Text(
+                                            bucket.label,
+                                            modifier = Modifier.weight(1f),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
                                         Text(bucket.count.toString(), style = MaterialTheme.typography.labelLarge)
                                         Text(
                                             if (titles.isEmpty()) "0%" else "${(bucket.count * 100 / titles.size)}%",
@@ -160,9 +178,16 @@ class StatsInsightsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(if (selectedBucket == null) "Titles in this library" else selectedBucket!!, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        if (selectedBucket == null) "${visibleBuckets.sumOf { it.titles.size }} grouped entries" else "${visibleBuckets.sumOf { it.titles.size }} titles",
+                        if (selectedBucket == null) "Titles in this library" else selectedBucket!!,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        if (selectedBucket == null) {
+                            "${visibleBuckets.sumOf { it.titles.size }} grouped entries"
+                        } else {
+                            "${visibleBuckets.sumOf { it.titles.size }} titles"
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -196,7 +221,11 @@ class StatsInsightsScreen(
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("Time", "Chapters").forEach { option ->
-                                FilterChip(selected = comparisonMetric == option, onClick = { comparisonMetric = option }, label = { Text(option) })
+                                FilterChip(
+                                    selected = comparisonMetric == option,
+                                    onClick = { comparisonMetric = option },
+                                    label = { Text(option) },
+                                )
                             }
                         }
                         val comparisonTitles = listedTitles
@@ -207,10 +236,17 @@ class StatsInsightsScreen(
                             if (comparisonMetric == "Time") it.durationMs else it.historyChapters.toLong()
                         }?.coerceAtLeast(1L) ?: 1L
                         if (comparisonTitles.isEmpty()) {
-                            Text("No title data available for comparison.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                "No title data available for comparison.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         } else {
                             comparisonTitles.forEachIndexed { index, title ->
-                                val value = if (comparisonMetric == "Time") title.durationMs else title.historyChapters.toLong()
+                                val value = if (comparisonMetric == "Time") {
+                                    title.durationMs
+                                } else {
+                                    title.historyChapters.toLong()
+                                }
                                 val fraction = (value.toFloat() / maxValue.toFloat()).coerceIn(0f, 1f)
                                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Row(
@@ -218,7 +254,12 @@ class StatsInsightsScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Text("${index + 1}. ${title.title}", modifier = Modifier.weight(1f), maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                                        Text(
+                                            "${index + 1}. ${title.title}",
+                                            modifier = Modifier.weight(1f),
+                                            maxLines = 1,
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
                                         Text(
                                             if (comparisonMetric == "Time") {
                                                 value.toDuration(DurationUnit.MILLISECONDS).toDurationString(
@@ -232,8 +273,18 @@ class StatsInsightsScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
-                                    Box(Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                                        Box(Modifier.fillMaxWidth(fraction).height(7.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+                                    Box(
+                                        Modifier.fillMaxWidth()
+                                            .height(7.dp)
+                                            .clip(RoundedCornerShape(50))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                                    ) {
+                                        Box(
+                                            Modifier.fillMaxWidth(fraction)
+                                                .height(7.dp)
+                                                .clip(RoundedCornerShape(50))
+                                                .background(MaterialTheme.colorScheme.primary),
+                                        )
                                     }
                                 }
                             }
@@ -269,7 +320,9 @@ private fun InsightDonut(buckets: List<InsightBucket>) {
 @Composable
 private fun InsightTitleRow(rank: Int, title: TopTitle, maxDuration: Long) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val duration = title.durationMs.toDuration(DurationUnit.MILLISECONDS).toDurationString(context, fallback = "0m")
+    val duration = title.durationMs
+        .toDuration(DurationUnit.MILLISECONDS)
+        .toDurationString(context, fallback = "0m")
     val engagement = (title.durationMs.toFloat() / maxDuration.toFloat()).coerceIn(0f, 1f)
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -281,7 +334,11 @@ private fun InsightTitleRow(rank: Int, title: TopTitle, maxDuration: Long) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(11.dp),
         ) {
-            Text("#$rank", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+            Text(
+                "#$rank",
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelLarge,
+            )
             MangaCover.Book(
                 title.manga,
                 modifier = Modifier.width(54.dp),
