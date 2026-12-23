@@ -9,4 +9,5 @@ data class ReadingSession(
     val startedAt: Instant,
     val endedAt: Instant,
     val durationMs: Long,
+    val visitId: Long,
 )
