@@ -49,7 +49,11 @@ class StatsViewModel(
     fun refresh() {
         state.update { StatsScreenState.Loading }
         viewModelScope.launch(Dispatchers.IO) {
-            val sessions = historyRepository.getReadingSessions().filter { it.durationMs > 0L }
+            val allSessions = historyRepository.getReadingSessions().filter { it.durationMs > 0L }
+            val sessions = allSessions.groupBy { it.visitId }
+                .filterValues { visitSegments -> visitSegments.sumOf { it.durationMs } >= 60_000L }
+                .values.flatten()
+            val validVisitCount = sessions.map { it.visitId }.distinct().size
             val titleHistory = historyRepository.getTitleEngagement()
             val zone = ZoneId.systemDefault()
             val today = LocalDate.now(zone)
@@ -101,7 +105,8 @@ class StatsViewModel(
                 WeekdayActivity(weekdayNames[day - 1], weekdayTotals[day] ?: 0L)
             }
 
-            val hourlyCounts = datedSessions.groupBy { it.second.hour }
+            val hourlyCounts = datedSessions.groupBy { it.first.visitId }
+                .values.groupBy { entries -> entries.minOf { it.second.hour } }
                 .mapValues { (_, entries) -> entries.size }
             val hourlyActivity = (0..23).map { hour ->
                 HourlyActivity(hour, hourlyCounts[hour] ?: 0)
@@ -128,7 +133,7 @@ class StatsViewModel(
             val readingStats = Reading(
                 totalReadDuration = sessions.sumOf { it.durationMs },
                 trackedDuration = sessions.sumOf { it.durationMs },
-                sessionCount = sessions.size,
+                sessionCount = validVisitCount,
                 activeDays = allDailyTotals.size,
                 chaptersRead = sessions.map { it.chapterId }.distinct().size,
                 dailyActivity = dailyActivity,
