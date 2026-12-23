@@ -30,11 +30,11 @@ internal class MangaAiringRepository(private val context: Context) {
         val refreshInterval = 20L * 60L
         val entries = mutableListOf<MangaAiringEntry>()
 
-        // Keep network work bounded on Home: the first five popular titles are matched per refresh.
-        popularManga.take(5).forEach { media ->
+        // Check a wider slice of the popular feed so the tracker is not dependent on only five titles.
+        popularManga.take(10).forEach { media ->
             var mapping = database.getMangaDexMapping(media.id.toLong()).executeAsOneOrNull()
             if (mapping == null) {
-                val match = runCatching { api.findExactTitleMatch(media.title) }.getOrNull()
+                val match = api.findExactTitleMatch(media.title)
                 if (match != null) {
                     database.upsertMangaDexMapping(
                         anilistId = media.id.toLong(),
@@ -51,8 +51,8 @@ internal class MangaAiringRepository(private val context: Context) {
             val current = mapping ?: return@forEach
             val refreshAfter = current.refresh_after
             if (refreshAfter == null || refreshAfter <= now) {
-                val chapters = runCatching { api.getRecentChapters(current.mangadex_id, 30) }.getOrNull()
-                if (chapters != null) {
+                val chapters = api.getRecentChapters(current.mangadex_id, 30)
+                if (chapters.isNotEmpty()) {
                     chapters.forEach { chapter ->
                         database.upsertMangaDexRelease(
                             chapterId = chapter.id,
@@ -67,12 +67,12 @@ internal class MangaAiringRepository(private val context: Context) {
                             scanlationGroup = chapter.scanlationGroup,
                         )
                     }
-                    database.updateMangaDexRefreshTime(
-                        lastRefreshAt = now,
-                        refreshAfter = now + refreshInterval,
-                        anilistId = media.id.toLong(),
-                    )
                 }
+                database.updateMangaDexRefreshTime(
+                    lastRefreshAt = now,
+                    refreshAfter = now + refreshInterval,
+                    anilistId = media.id.toLong(),
+                )
             }
 
             database.getCachedMangaDexReleases(media.id.toLong(), 30L).executeAsList().forEach { chapter ->
