@@ -61,5 +61,4 @@ data class DetailedSession(
     val startedAtMillis: Long,
     val endedAtMillis: Long,
     val durationMs: Long,
-    val pageCount: Int,
 )
