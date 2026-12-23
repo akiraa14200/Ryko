@@ -46,6 +46,7 @@ class StatsViewModel(
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
+            historyRepository.finalizeInterruptedReadingSessions()
             val sessions = historyRepository.getReadingSessions().filter { it.durationMs > 0L }
             val titleHistory = historyRepository.getTitleEngagement()
             val zone = ZoneId.systemDefault()
@@ -108,8 +109,12 @@ class StatsViewModel(
                 TopTitle(
                     mangaId = title.mangaId,
                     title = title.title,
-                    durationMs = title.durationMs,
-                    historyChapters = title.historyChapters,
+                    durationMs = sessions.filter { it.mangaId == title.mangaId }.sumOf { it.durationMs },
+                    historyChapters = sessions.asSequence()
+                        .filter { it.mangaId == title.mangaId }
+                        .map { it.chapterId }
+                        .distinct()
+                        .count(),
                     lastReadAtMillis = title.lastReadAt?.toEpochMilliseconds(),
                     manga = getManga.await(title.mangaId),
                     sourceName = getManga.await(title.mangaId)?.source?.let {
@@ -123,7 +128,7 @@ class StatsViewModel(
                 trackedDuration = sessions.sumOf { it.durationMs },
                 sessionCount = sessions.size,
                 activeDays = allDailyTotals.size,
-                chaptersRead = titleHistory.sumOf { it.historyChapters },
+                chaptersRead = sessions.map { it.chapterId }.distinct().size,
                 dailyActivity = dailyActivity,
                 weekdayActivity = weekdayActivity,
                 hourlyActivity = hourlyActivity,
@@ -141,7 +146,6 @@ class StatsViewModel(
                         startedAtMillis = session.startedAt.toEpochMilliseconds(),
                         endedAtMillis = session.endedAt.toEpochMilliseconds(),
                         durationMs = session.durationMs,
-                        pageCount = session.pageCount,
                     )
                 }.sortedByDescending { it.startedAtMillis },
             )
