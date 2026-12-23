@@ -220,7 +220,7 @@ private fun SessionRow(session: DetailedSession) {
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Text(session.mangaTitle, style = MaterialTheme.typography.bodyMedium)
-        Text("Chapter ID ${session.chapterId} · $date", style = MaterialTheme.typography.bodySmall,
+        Text("${if (session.chapterCount > 1) "${session.chapterCount} chapters" else "Chapter ID ${session.chapterId}"} · $date", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
             duration,
