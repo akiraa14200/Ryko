@@ -16,12 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Analytics
-import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.LocalFireDepartment
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Explore
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -64,7 +60,7 @@ data object DashboardTab : Tab {
         get() = TabOptions(
             index = 0u,
             title = "Dashboard",
-            icon = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Rounded.Analytics),
+            icon = androidx.compose.ui.graphics.vector.rememberVectorPainter(MaterialSymbols.Rounded.Explore),
         )
 
     @Composable
@@ -104,7 +100,7 @@ data object DashboardTab : Tab {
                     modifier = Modifier.size(44.dp).clip(RoundedCornerShape(15.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
                     contentAlignment = Alignment.Center,
                 ) {
-                    androidx.compose.material3.Icon(Icons.Rounded.AutoStories, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    androidx.compose.material3.Icon(MaterialSymbols.Rounded.Explore, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 }
             }
 
@@ -170,7 +166,7 @@ data object DashboardTab : Tab {
                     DashboardSection(
                         title = "Reading activity",
                         subtitle = "Your tracked reading time over the last 7 days",
-                        icon = { androidx.compose.material3.Icon(Icons.Rounded.CalendarMonth, null, tint = MaterialTheme.colorScheme.primary) },
+                        icon = { androidx.compose.material3.Icon(MaterialSymbols.Rounded.Explore, null, tint = MaterialTheme.colorScheme.primary) },
                     ) {
                         val maxDuration = reading.dailyActivity.maxOfOrNull { it.durationMs }?.coerceAtLeast(1L) ?: 1L
                         Row(
@@ -200,7 +196,7 @@ data object DashboardTab : Tab {
                     DashboardSection(
                         title = "Reading streak",
                         subtitle = "Consecutive days with a valid reading session",
-                        icon = { androidx.compose.material3.Icon(Icons.Rounded.LocalFireDepartment, null, tint = MaterialTheme.colorScheme.primary) },
+                        icon = { androidx.compose.material3.Icon(MaterialSymbols.Rounded.Explore, null, tint = MaterialTheme.colorScheme.primary) },
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("$streak", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
@@ -216,7 +212,7 @@ data object DashboardTab : Tab {
                         subtitle = "Recently active titles from your reading history",
                         action = "View analytics",
                         onAction = { navigator.push(StatsScreen()) },
-                        icon = { androidx.compose.material3.Icon(Icons.Rounded.AutoStories, null, tint = MaterialTheme.colorScheme.primary) },
+                        icon = { androidx.compose.material3.Icon(MaterialSymbols.Rounded.Explore, null, tint = MaterialTheme.colorScheme.primary) },
                     ) {
                         val recentTitles = reading.allTitles.sortedByDescending { it.lastReadAtMillis ?: 0L }.take(4)
                         if (recentTitles.isEmpty()) {
@@ -235,7 +231,7 @@ data object DashboardTab : Tab {
                                             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        androidx.compose.material3.Icon(Icons.Rounded.AutoStories, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        androidx.compose.material3.Icon(MaterialSymbols.Rounded.Explore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Text(title.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
@@ -253,7 +249,7 @@ data object DashboardTab : Tab {
                         subtitle = "Your latest saved reading sessions",
                         action = "See all",
                         onAction = { navigator.push(StatsScreen()) },
-                        icon = { androidx.compose.material3.Icon(Icons.Rounded.History, null, tint = MaterialTheme.colorScheme.primary) },
+                        icon = { androidx.compose.material3.Icon(MaterialSymbols.Rounded.Explore, null, tint = MaterialTheme.colorScheme.primary) },
                     ) {
                         val recentSessions = reading.detailedSessions.take(4)
                         if (recentSessions.isEmpty()) {
@@ -295,7 +291,7 @@ data object DashboardTab : Tab {
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                androidx.compose.material3.Icon(Icons.Rounded.Analytics, null, tint = MaterialTheme.colorScheme.primary)
+                                androidx.compose.material3.Icon(MaterialSymbols.Rounded.Explore, null, tint = MaterialTheme.colorScheme.primary)
                                 Column {
                                     Text("Full analytics", fontWeight = FontWeight.SemiBold)
                                     Text("Calendar, title insights and session history", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
