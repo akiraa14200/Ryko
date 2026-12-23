@@ -116,7 +116,11 @@ class StatsInsightsScreen(
                 )
             }
         }
-        val buckets = when (view) {\n            "Status" -> statusBuckets\n            "Genres" -> genreBuckets\n            else -> sourceBuckets\n        }
+        val buckets = when (view) {
+            "Status" -> statusBuckets
+            "Genres" -> genreBuckets
+            else -> sourceBuckets
+        }
         val visibleBuckets = buckets.filter { selectedBucket == null || it.label == selectedBucket }
         Scaffold(
             topBar = { scrollBehavior ->
