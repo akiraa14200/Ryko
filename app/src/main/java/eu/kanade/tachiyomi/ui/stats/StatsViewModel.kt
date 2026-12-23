@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import tachiyomi.domain.history.interactor.GetTotalReadDuration
 import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.manga.interactor.GetManga
+import tachiyomi.domain.source.service.SourceManager
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -37,6 +38,7 @@ class StatsViewModel(
     private val getTotalReadDuration: GetTotalReadDuration,
     private val historyRepository: HistoryRepository,
     private val getManga: GetManga,
+    private val sourceManager: SourceManager,
 ) : ViewModel() {
 
     val state: StateFlow<StatsScreenState>
@@ -110,6 +112,9 @@ class StatsViewModel(
                     historyChapters = title.historyChapters,
                     lastReadAtMillis = title.lastReadAt?.toEpochMilliseconds(),
                     manga = getManga.await(title.mangaId),
+                    sourceName = getManga.await(title.mangaId)?.source?.let {
+                        sourceManager.getOrStub(it).name
+                    }?.ifBlank { "Unknown source" } ?: "Unknown source",
                 )
             }
 
