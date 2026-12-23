@@ -97,7 +97,7 @@ data object HomeTab : Tab {
 }
 
 private enum class MediaKind(val api: String) { Anime("ANIME"), Manga("MANGA") }
-private data class MediaCard(
+internal data class MediaCard(
     val id: Int,
     val title: String,
     val cover: String,
@@ -260,6 +260,8 @@ private fun AniListHomeScreen() {
     var feed by remember { mutableStateOf(HomeFeed()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
+    var mangaReleases by remember { mutableStateOf<List<MangaAiringEntry>>(emptyList()) }
+    var mangaReleaseLoading by remember { mutableStateOf(false) }
     val connected = remember(context) { context.appGraph.trackerManager.aniList.isLoggedIn }
 
     LaunchedEffect(kind) {
@@ -271,6 +273,17 @@ private fun AniListHomeScreen() {
             error = e.message ?: "Unable to load AniList"
         } finally {
             loading = false
+        }
+    }
+
+    LaunchedEffect(kind, feed.trending) {
+        if (kind == MediaKind.Manga && feed.trending.isNotEmpty()) {
+            mangaReleaseLoading = true
+            mangaReleases = runCatching { MangaAiringRepository(context).load(feed.trending) }.getOrDefault(emptyList())
+            mangaReleaseLoading = false
+        } else if (kind == MediaKind.Anime) {
+            mangaReleases = emptyList()
+            mangaReleaseLoading = false
         }
     }
 
@@ -305,6 +318,7 @@ private fun AniListHomeScreen() {
         } else {
             CurvedCarousel(feed.trending.take(6)) { navigator.push(AniListDetailsScreen(it.id, kind.api)) }
             MediaSection("Trending now", feed.trending) { navigator.push(AniListDetailsScreen(it.id, kind.api)) }
+            if (kind == MediaKind.Manga) MangaAiringTodaySection(mangaReleases, mangaReleaseLoading)
             if (kind == MediaKind.Anime) AiringTodaySection(feed.airing) { navigator.push(AniListDetailsScreen(it.media.id, kind.api)) }
             MediaSection(if (kind == MediaKind.Anime) "Continue Watching" else "Continue Reading", feed.continuing, showProgress = true) {
                 navigator.push(AniListDetailsScreen(it.id, kind.api))
@@ -478,6 +492,84 @@ private fun MediaSection(title: String, items: List<MediaCard>, showProgress: Bo
                         }
                         Text(item.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp)
                         item.score?.let { Text("★ $it%", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun MangaAiringTodaySection(items: List<MangaAiringEntry>, loading: Boolean) {
+    Column(Modifier.fillMaxWidth().padding(top = 28.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(4.dp).height(24.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.primary))
+            Text("Manga Airing Today", Modifier.padding(start = 10.dp), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Text("ALL LANGUAGES", color = MaterialTheme.colorScheme.primary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        }
+        Text(
+            "Chapter availability from MangaDex · community uploads, not an official publisher schedule",
+            Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 10.sp,
+        )
+        if (loading && items.isEmpty()) {
+            Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                Text("Checking recent chapter releases…", Modifier.padding(start = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            }
+        } else if (items.isEmpty()) {
+            Text(
+                "No matching MangaDex releases found for the current popular titles.",
+                Modifier.padding(start = 20.dp, top = 14.dp, end = 20.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp,
+            )
+        } else {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 13.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Spacer(Modifier.width(8.dp))
+                items.forEach { item ->
+                    Column(
+                        Modifier.width(142.dp).clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainer).padding(9.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        AsyncImage(
+                            item.cover,
+                            item.title,
+                            Modifier.fillMaxWidth().height(164.dp).clip(RoundedCornerShape(11.dp)),
+                            contentScale = ContentScale.Crop,
+                        )
+                        Text(item.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            item.chapter?.let { "Chapter $it" } ?: item.chapter?.let { "Chapter $it" } ?: "New chapter",
+                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            item.language.replace('-', ' ').uppercase(Locale.ROOT),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                        )
+                        val sourceLabel = when (item.timestampSource) {
+                            "READABLE" -> "Reader timestamp"
+                            "PUBLISHED" -> "Published timestamp"
+                            "UPLOADED" -> "Community upload time"
+                            else -> "Timestamp unavailable"
+                        }
+                        Text(sourceLabel, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, maxLines = 2)
+                        item.scanlationGroup?.takeIf { it.isNotBlank() }?.let {
+                            Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
                 Spacer(Modifier.width(8.dp))
