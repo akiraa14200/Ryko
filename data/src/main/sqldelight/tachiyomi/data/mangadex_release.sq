@@ -1,0 +1,90 @@
+CREATE TABLE anilist_mangadex_mapping(
+    anilist_id INTEGER NOT NULL PRIMARY KEY,
+    mangadex_id TEXT NOT NULL UNIQUE,
+    matched_title TEXT NOT NULL,
+    verified_at INTEGER NOT NULL,
+    last_refresh_at INTEGER,
+    refresh_after INTEGER
+);
+
+CREATE INDEX anilist_mangadex_refresh_index
+ON anilist_mangadex_mapping(refresh_after);
+
+CREATE TABLE mangadex_release_cache(
+    chapter_id TEXT NOT NULL PRIMARY KEY,
+    anilist_id INTEGER NOT NULL,
+    chapter_label TEXT,
+    volume_label TEXT,
+    chapter_title TEXT,
+    language TEXT NOT NULL,
+    release_at INTEGER,
+    timestamp_source TEXT,
+    uploaded_at INTEGER,
+    scanlation_group TEXT,
+    FOREIGN KEY(anilist_id) REFERENCES anilist_mangadex_mapping(anilist_id) ON DELETE CASCADE
+);
+
+CREATE INDEX mangadex_release_anilist_time_index
+ON mangadex_release_cache(anilist_id, release_at DESC);
+
+getMangaDexMapping:
+SELECT anilist_id, mangadex_id, matched_title, verified_at, last_refresh_at, refresh_after
+FROM anilist_mangadex_mapping
+WHERE anilist_id = :anilistId;
+
+getMappingsDueForRefresh:
+SELECT anilist_id, mangadex_id, matched_title, verified_at, last_refresh_at, refresh_after
+FROM anilist_mangadex_mapping
+WHERE refresh_after IS NULL OR refresh_after <= :now
+ORDER BY coalesce(refresh_after, 0) ASC
+LIMIT :limit;
+
+upsertMangaDexMapping:
+INSERT INTO anilist_mangadex_mapping(
+    anilist_id, mangadex_id, matched_title, verified_at, last_refresh_at, refresh_after
+)
+VALUES (:anilistId, :mangadexId, :matchedTitle, :verifiedAt, :lastRefreshAt, :refreshAfter)
+ON CONFLICT(anilist_id) DO UPDATE SET
+    mangadex_id = excluded.mangadex_id,
+    matched_title = excluded.matched_title,
+    verified_at = excluded.verified_at,
+    last_refresh_at = excluded.last_refresh_at,
+    refresh_after = excluded.refresh_after;
+
+updateMangaDexRefreshTime:
+UPDATE anilist_mangadex_mapping
+SET last_refresh_at = :lastRefreshAt, refresh_after = :refreshAfter
+WHERE anilist_id = :anilistId;
+
+upsertMangaDexRelease:
+INSERT INTO mangadex_release_cache(
+    chapter_id, anilist_id, chapter_label, volume_label, chapter_title, language,
+    release_at, timestamp_source, uploaded_at, scanlation_group
+)
+VALUES (
+    :chapterId, :anilistId, :chapterLabel, :volumeLabel, :chapterTitle, :language,
+    :releaseAt, :timestampSource, :uploadedAt, :scanlationGroup
+)
+ON CONFLICT(chapter_id) DO UPDATE SET
+    anilist_id = excluded.anilist_id,
+    chapter_label = excluded.chapter_label,
+    volume_label = excluded.volume_label,
+    chapter_title = excluded.chapter_title,
+    language = excluded.language,
+    release_at = excluded.release_at,
+    timestamp_source = excluded.timestamp_source,
+    uploaded_at = excluded.uploaded_at,
+    scanlation_group = excluded.scanlation_group;
+
+getCachedMangaDexReleases:
+SELECT chapter_id, anilist_id, chapter_label, volume_label, chapter_title, language,
+       release_at, timestamp_source, uploaded_at, scanlation_group
+FROM mangadex_release_cache
+WHERE anilist_id = :anilistId
+ORDER BY release_at DESC
+LIMIT :limit;
+
+deleteOldMangaDexReleases:
+DELETE FROM mangadex_release_cache
+WHERE anilist_id = :anilistId
+AND uploaded_at < :olderThan;
