@@ -56,6 +56,7 @@ import tachiyomi.domain.manga.interactor.ResetViewerFlags
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.storage.service.StoragePreferences
 import tachiyomi.domain.track.interactor.UpsertTrack
+import tachiyomi.data.Database
 
 @DependencyGraph(
     scope = AppScope::class,
@@ -78,6 +79,7 @@ interface AppGraph : ViewModelGraph {
     fun inject(extensionInstallActivity: ExtensionInstallActivity)
 
     val context: Context
+    val database: Database
 
     val viewModelFactory: MetroViewModelFactory
 
