@@ -28,6 +28,26 @@ interface HistoryRepository {
         pageCount: Int,
     )
 
+    suspend fun startReadingSession(mangaId: Long, chapterId: Long, startedAt: Long)
+
+    suspend fun checkpointReadingSession(
+        mangaId: Long,
+        chapterId: Long,
+        startedAt: Long,
+        endedAt: Long,
+        durationMs: Long,
+    )
+
+    suspend fun finishReadingSession(
+        mangaId: Long,
+        chapterId: Long,
+        startedAt: Long,
+        endedAt: Long,
+        durationMs: Long,
+    )
+
+    suspend fun finalizeInterruptedReadingSessions()
+
     suspend fun getHistoryByMangaId(mangaId: Long): List<History>
 
     suspend fun getHistoryByMangaIds(mangaIds: List<Long>): Map<Long, List<History>>
