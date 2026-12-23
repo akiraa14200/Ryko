@@ -223,10 +223,7 @@ private fun SessionRow(session: DetailedSession) {
         Text("Chapter ID ${session.chapterId} · $date", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
-            buildString {
-                append(duration)
-                if (session.pageCount > 0) append(" · ${session.pageCount} pages")
-            },
+            duration,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary,
         )
