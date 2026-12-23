@@ -25,9 +25,10 @@ interface HistoryRepository {
         startedAt: Long,
         endedAt: Long,
         durationMs: Long,
+        visitId: Long,
     )
 
-    suspend fun startReadingSession(mangaId: Long, chapterId: Long, startedAt: Long)
+    suspend fun startReadingSession(mangaId: Long, chapterId: Long, startedAt: Long, visitId: Long)
 
     suspend fun checkpointReadingSession(
         mangaId: Long,
@@ -35,6 +36,7 @@ interface HistoryRepository {
         startedAt: Long,
         endedAt: Long,
         durationMs: Long,
+        visitId: Long,
     )
 
     suspend fun finishReadingSession(
@@ -43,6 +45,7 @@ interface HistoryRepository {
         startedAt: Long,
         endedAt: Long,
         durationMs: Long,
+        visitId: Long,
     )
 
     suspend fun finalizeInterruptedReadingSessions()
