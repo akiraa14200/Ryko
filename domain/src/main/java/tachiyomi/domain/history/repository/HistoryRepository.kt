@@ -25,7 +25,6 @@ interface HistoryRepository {
         startedAt: Long,
         endedAt: Long,
         durationMs: Long,
-        pageCount: Int,
     )
 
     suspend fun startReadingSession(mangaId: Long, chapterId: Long, startedAt: Long)
