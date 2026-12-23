@@ -49,7 +49,6 @@ class StatsViewModel(
     fun refresh() {
         state.update { StatsScreenState.Loading }
         viewModelScope.launch(Dispatchers.IO) {
-            historyRepository.finalizeInterruptedReadingSessions()
             val sessions = historyRepository.getReadingSessions().filter { it.durationMs > 0L }
             val titleHistory = historyRepository.getTitleEngagement()
             val zone = ZoneId.systemDefault()
