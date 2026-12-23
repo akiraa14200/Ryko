@@ -204,6 +204,7 @@ class ReaderViewModel(
     private var chapterReadStartElapsedRealtime: Long? = null
     private var chapterReadSessionChapterId: Long? = null
     private var chapterReadSessionPersisted = false
+    private var readerVisitId: Long? = null
     private var readerIsForeground = false
     private var chapterTransitionInProgress = true
     private var timerStartJob: Job? = null
@@ -214,6 +215,7 @@ class ReaderViewModel(
         val endedAt: Instant,
         val durationMs: Long,
         val persisted: Boolean,
+        val visitId: Long,
     )
 
     // History writes can be triggered by both chapter changes and activity lifecycle callbacks.
@@ -360,6 +362,14 @@ class ReaderViewModel(
      */
     fun onActivityFinish() {
         deletePendingChapters()
+        synchronized(this) {
+            readerIsForeground = false
+            timerStartJob?.cancel()
+            timerStartJob = null
+        }
+        val snapshot = takeReadingSessionSnapshot()
+        appScope.launch(Dispatchers.Main.immediate) { updateHistory(snapshot) }
+        synchronized(this) { readerVisitId = null }
     }
 
     /**
@@ -798,6 +808,9 @@ class ReaderViewModel(
             if (pageState != Page.State.Ready) return@launch
 
             val startedAt = Clock.System.now()
+            val visitId = synchronized(this@ReaderViewModel) {
+                readerVisitId ?: startedAt.toEpochMilliseconds().also { readerVisitId = it }
+            }
             var persisted = false
             if (!incognitoMode) {
                 try {
@@ -806,6 +819,7 @@ class ReaderViewModel(
                             mangaId = mangaId,
                             chapterId = chapter.chapter.id,
                             startedAt = startedAt.toEpochMilliseconds(),
+                            visitId = visitId,
                         )
                     }
                     persisted = true
@@ -839,6 +853,7 @@ class ReaderViewModel(
                         chapterId = chapter.chapter.id,
                         startedAt = startedAt.toEpochMilliseconds(),
                         endedAt = startedAt.toEpochMilliseconds(),
+                        visitId = visitId,
                         durationMs = 0L,
                     )
                 }
@@ -869,6 +884,7 @@ class ReaderViewModel(
                             mangaId = mangaId,
                             chapterId = checkpoint.third,
                             startedAt = checkpoint.first.toEpochMilliseconds(),
+                            visitId = visitId,
                             endedAt = Clock.System.now().toEpochMilliseconds(),
                             durationMs = checkpoint.second,
                         )
@@ -908,6 +924,7 @@ class ReaderViewModel(
             endedAt = endedAt,
             durationMs = durationMs,
             persisted = persisted,
+            visitId = readerVisitId ?: sessionChapterId,
         )
     }
 
@@ -948,6 +965,7 @@ class ReaderViewModel(
                             mangaId = mangaId,
                             chapterId = session.chapterId,
                             startedAt = session.startedAt.toEpochMilliseconds(),
+                            visitId = session.visitId,
                             endedAt = session.endedAt.toEpochMilliseconds(),
                             durationMs = session.durationMs,
                         )
