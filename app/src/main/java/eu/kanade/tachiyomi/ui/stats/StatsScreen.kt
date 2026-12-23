@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.stats
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -24,6 +25,10 @@ class StatsScreen : Screen() {
 
         val viewModel = metroViewModel<StatsViewModel>()
         val state by viewModel.state.collectAsState()
+
+        LaunchedEffect(viewModel) {
+            viewModel.refresh()
+        }
 
         Scaffold(
             topBar = { scrollBehavior ->
