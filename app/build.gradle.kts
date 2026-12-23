@@ -215,6 +215,7 @@ dependencies {
     implementation(projects.sourceApi)
     implementation(projects.sourceLocal)
     implementation(projects.data)
+    implementation(libs.bundles.sqldelight)
     implementation(projects.domain)
     implementation(projects.presentationCore)
     implementation(projects.presentationWidget)
