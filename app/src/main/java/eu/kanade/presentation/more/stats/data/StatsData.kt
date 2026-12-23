@@ -58,6 +58,7 @@ data class DetailedSession(
     val mangaId: Long,
     val mangaTitle: String,
     val chapterId: Long,
+    val chapterCount: Int,
     val startedAtMillis: Long,
     val endedAtMillis: Long,
     val durationMs: Long,
