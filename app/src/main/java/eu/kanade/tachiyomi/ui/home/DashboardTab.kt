@@ -126,7 +126,12 @@ data object DashboardTab : Tab {
                     val lifetimeLabel = reading.totalReadDuration.toDuration(DurationUnit.MILLISECONDS).toDurationString(context, fallback = "0m")
                     val streak = remember(reading.activityDays) {
                         val activeDays = reading.activityDays.filter { it.durationMs > 0L }.map { it.epochDay }.toSet()
-                        var cursor = LocalDate.now().toEpochDay()
+                        val today = LocalDate.now().toEpochDay()
+                        var cursor = when {
+                            today in activeDays -> today
+                            today - 1L in activeDays -> today - 1L
+                            else -> Long.MIN_VALUE
+                        }
                         var count = 0
                         while (cursor in activeDays) {
                             count++
@@ -252,7 +257,7 @@ data object DashboardTab : Tab {
                     ) {
                         val recentSessions = reading.detailedSessions.take(4)
                         if (recentSessions.isEmpty()) {
-                            Text("No valid reading sessions yet. Sessions appear after at least one minute of reading.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                            Text("No saved reading sessions yet. Your recent activity will appear here.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                         } else {
                             recentSessions.forEach { session ->
                                 Row(
