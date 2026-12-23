@@ -105,9 +105,9 @@ class StatsViewModel(
                 WeekdayActivity(weekdayNames[day - 1], weekdayTotals[day] ?: 0L)
             }
 
-            val hourlyCounts = datedSessions.groupBy { it.first.visitId }
-                .values.groupBy { entries -> entries.minOf { it.second.hour } }
-                .mapValues { (_, entries) -> entries.size }
+            val hourlyCounts = sessions.groupBy { it.visitId }
+                .values.groupBy { segments -> segments.minBy { it.startedAt }.startedAt.let { Instant.ofEpochMilli(it.toEpochMilliseconds()).atZone(zone).hour } }
+                .mapValues { (_, visits) -> visits.size }
             val hourlyActivity = (0..23).map { hour ->
                 HourlyActivity(hour, hourlyCounts[hour] ?: 0)
             }
@@ -141,18 +141,25 @@ class StatsViewModel(
                 hourlyActivity = hourlyActivity,
                 allTitles = allTitles,
                 activityDays = activityDays,
-                sessionActivity = datedSessions.map { (session, start, _) ->
-                    SessionActivity(start.toInstant().toEpochMilli(), session.durationMs)
+                sessionActivity = sessions.groupBy { it.visitId }.values.map { segments ->
+                    val firstSegment = segments.minBy { it.startedAt }
+                    SessionActivity(
+                        firstSegment.startedAt.toEpochMilliseconds(),
+                        segments.sumOf { it.durationMs },
+                    )
                 },
-                detailedSessions = sessions.map { session ->
+                detailedSessions = sessions.groupBy { it.visitId }.values.map { segments ->
+                    val firstSegment = segments.minBy { it.startedAt }
+                    val lastSegment = segments.maxBy { it.endedAt }
                     DetailedSession(
-                        id = session.id,
-                        mangaId = session.mangaId,
-                        mangaTitle = getManga.await(session.mangaId)?.title ?: "Unknown title",
-                        chapterId = session.chapterId,
-                        startedAtMillis = session.startedAt.toEpochMilliseconds(),
-                        endedAtMillis = session.endedAt.toEpochMilliseconds(),
-                        durationMs = session.durationMs,
+                        id = firstSegment.id,
+                        mangaId = firstSegment.mangaId,
+                        mangaTitle = getManga.await(firstSegment.mangaId)?.title ?: "Unknown title",
+                        chapterId = lastSegment.chapterId,
+                        chapterCount = segments.map { it.chapterId }.distinct().size,
+                        startedAtMillis = firstSegment.startedAt.toEpochMilliseconds(),
+                        endedAtMillis = lastSegment.endedAt.toEpochMilliseconds(),
+                        durationMs = segments.sumOf { it.durationMs },
                     )
                 }.sortedByDescending { it.startedAtMillis },
             )
