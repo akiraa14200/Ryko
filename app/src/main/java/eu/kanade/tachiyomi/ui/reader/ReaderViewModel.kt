@@ -958,7 +958,6 @@ class ReaderViewModel(
                             startedAt = session.startedAt.toEpochMilliseconds(),
                             endedAt = session.endedAt.toEpochMilliseconds(),
                             durationMs = session.durationMs,
-                            pageCount = 0,
                         )
                     }
                 } catch (e: Exception) {
