@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import tachiyomi.domain.history.interactor.GetTotalReadDuration
 import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.source.service.SourceManager
@@ -35,7 +34,6 @@ import java.util.Locale
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 class StatsViewModel(
-    private val getTotalReadDuration: GetTotalReadDuration,
     private val historyRepository: HistoryRepository,
     private val getManga: GetManga,
     private val sourceManager: SourceManager,
@@ -49,6 +47,7 @@ class StatsViewModel(
     }
 
     fun refresh() {
+        state.update { StatsScreenState.Loading }
         viewModelScope.launch(Dispatchers.IO) {
             historyRepository.finalizeInterruptedReadingSessions()
             val sessions = historyRepository.getReadingSessions().filter { it.durationMs > 0L }
@@ -128,7 +127,7 @@ class StatsViewModel(
             }
 
             val readingStats = Reading(
-                totalReadDuration = getTotalReadDuration.await(),
+                totalReadDuration = sessions.sumOf { it.durationMs },
                 trackedDuration = sessions.sumOf { it.durationMs },
                 sessionCount = sessions.size,
                 activeDays = allDailyTotals.size,
