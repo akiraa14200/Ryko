@@ -53,7 +53,6 @@ class HistoryRepositoryImpl(
                 startedAt = kotlin.time.Instant.fromEpochMilliseconds(startedAt),
                 endedAt = kotlin.time.Instant.fromEpochMilliseconds(endedAt),
                 durationMs = durationMs,
-                pageCount = pageCount.toInt(),
             )
         }.awaitAsList()
     }
@@ -87,6 +86,50 @@ class HistoryRepositoryImpl(
             durationMs = durationMs,
             pageCount = pageCount.toLong(),
         )
+    }
+
+    override suspend fun startReadingSession(mangaId: Long, chapterId: Long, startedAt: Long) {
+        database.reading_sessionQueries.startReadingSession(
+            mangaId = mangaId,
+            chapterId = chapterId,
+            startedAt = startedAt,
+        )
+    }
+
+    override suspend fun checkpointReadingSession(
+        mangaId: Long,
+        chapterId: Long,
+        startedAt: Long,
+        endedAt: Long,
+        durationMs: Long,
+    ) {
+        database.reading_sessionQueries.checkpointReadingSession(
+            mangaId = mangaId,
+            chapterId = chapterId,
+            startedAt = startedAt,
+            endedAt = endedAt,
+            durationMs = durationMs,
+        )
+    }
+
+    override suspend fun finishReadingSession(
+        mangaId: Long,
+        chapterId: Long,
+        startedAt: Long,
+        endedAt: Long,
+        durationMs: Long,
+    ) {
+        database.reading_sessionQueries.finishReadingSession(
+            mangaId = mangaId,
+            chapterId = chapterId,
+            startedAt = startedAt,
+            endedAt = endedAt,
+            durationMs = durationMs,
+        )
+    }
+
+    override suspend fun finalizeInterruptedReadingSessions() {
+        database.reading_sessionQueries.finalizeInterruptedReadingSessions()
     }
 
     override suspend fun getHistoryByMangaId(mangaId: Long): List<History> {
