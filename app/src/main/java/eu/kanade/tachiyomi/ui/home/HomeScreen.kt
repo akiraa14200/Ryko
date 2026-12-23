@@ -65,7 +65,6 @@ object HomeScreen : Screen() {
     private const val TabNavigatorKey = "HomeTabs"
 
     private val TABS = listOf(
-        DashboardTab,
         HomeTab,
         LibraryTab,
         UpdatesTab,
@@ -78,7 +77,7 @@ object HomeScreen : Screen() {
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         TabNavigator(
-            tab = DashboardTab,
+            tab = HomeTab,
             key = TabNavigatorKey,
         ) { tabNavigator ->
             // Provide usable navigator to content screen
@@ -131,10 +130,10 @@ object HomeScreen : Screen() {
             }
 
             val goToLibraryTab = { tabNavigator.current = LibraryTab }
-            val goToHomeTab = { tabNavigator.current = DashboardTab }
+            val goToHomeTab = { tabNavigator.current = HomeTab }
 
             BackHandler(
-                enabled = tabNavigator.current != DashboardTab && tabNavigator.current != LibraryTab,
+                enabled = tabNavigator.current != HomeTab && tabNavigator.current != LibraryTab,
                 onBack = goToHomeTab,
             )
 
@@ -148,7 +147,7 @@ object HomeScreen : Screen() {
                 launch {
                     openTabEvent.receiveAsFlow().collectLatest {
                         tabNavigator.current = when (it) {
-                            Tab.Home -> DashboardTab
+                            Tab.Home -> HomeTab
                             is Tab.Library -> LibraryTab
                             Tab.Updates -> UpdatesTab
                             Tab.History -> HistoryTab
