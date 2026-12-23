@@ -39,6 +39,7 @@ data class TopTitle(
     val historyChapters: Int,
     val lastReadAtMillis: Long?,
     val manga: Manga?,
+    val sourceName: String,
 )
 
 data class ActivityDay(
