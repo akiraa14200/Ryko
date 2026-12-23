@@ -25,7 +25,6 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,8 +57,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.time.DurationUnit
 import kotlin.time.toDuration
-import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.rounded.Dashboard
 
 data object DashboardTab : Tab {
     override val options: TabOptions
@@ -150,7 +147,7 @@ data object DashboardTab : Tab {
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text("READING OVERVIEW", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
-                                FilterChip(selected = true, onClick = {}, label = { Text("This week") })
+                                Text("LAST 7 DAYS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                             }
                             Text(lifetimeLabel, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
                             Text("Lifetime reading time", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
