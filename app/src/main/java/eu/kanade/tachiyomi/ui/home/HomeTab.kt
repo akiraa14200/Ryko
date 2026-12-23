@@ -548,7 +548,12 @@ private fun MangaAiringTodaySection(items: List<MangaAiringEntry>, loading: Bool
                         )
                         Text(item.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
-                            item.chapter?.let { "Chapter $it" } ?: item.chapter?.let { "Chapter $it" } ?: "New chapter",
+                            when {
+                                item.chapter != null && item.volume != null -> "Vol ${item.volume} · Ch ${item.chapter}"
+                                item.chapter != null -> "Chapter ${item.chapter}"
+                                item.volume != null -> "Volume ${item.volume}"
+                                else -> "New chapter"
+                            },
                             color = MaterialTheme.colorScheme.primary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
@@ -567,6 +572,14 @@ private fun MangaAiringTodaySection(items: List<MangaAiringEntry>, loading: Bool
                             else -> "Timestamp unavailable"
                         }
                         Text(sourceLabel, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, maxLines = 2)
+                        (item.timestamp ?: item.uploadedAt)?.let { timestamp ->
+                            Text(
+                                Instant.ofEpochSecond(timestamp).atZone(ZoneId.systemDefault())
+                                    .format(DateTimeFormatter.ofPattern("MMM d · h:mm a", Locale.getDefault())),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 9.sp,
+                            )
+                        }
                         item.scanlationGroup?.takeIf { it.isNotBlank() }?.let {
                             Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
