@@ -146,7 +146,9 @@ private class AniListHomeRepository(private val context: android.content.Context
         val query = """
             query RykoHome(${'$'}type: MediaType!, ${'$'}season: MediaSeason!, ${'$'}year: Int!, ${'$'}dayStart: Int!, ${'$'}dayEnd: Int!) {
               trending: Page(perPage: 10) { media(type: ${'$'}type, sort: TRENDING_DESC, isAdult: false) { ...RykoMedia } }
-              season: Page(perPage: 10) { media(type: ${' Page(perPage: 10) { media(type: ${'$'}type, sort: SCORE_DESC, isAdult: false) { ...RykoMedia } }
+              season: Page(perPage: 10) { media(type: ${'$'}type, season: ${'$'}season, seasonYear: ${'$'}year, sort: POPULARITY_DESC, isAdult: false) { ...RykoMedia } }
+              popularManga: Page(perPage: 10) { media(type: MANGA, sort: FAVOURITES_DESC, isAdult: false) { ...RykoMedia } }
+              topRated: Page(perPage: 10) { media(type: ${'$'}type, sort: SCORE_DESC, isAdult: false) { ...RykoMedia } }
               upcoming: Page(perPage: 10) { media(type: ${'$'}type, status: NOT_YET_RELEASED, sort: POPULARITY_DESC, isAdult: false) { ...RykoMedia } }
               hiddenGems: Page(perPage: 10) { media(type: ${'$'}type, sort: SCORE_DESC, popularity_lesser: 30000, averageScore_greater: 75, isAdult: false) { ...RykoMedia } }
               airing: Page(perPage: 30) {
@@ -155,8 +157,7 @@ private class AniListHomeRepository(private val context: android.content.Context
             }
             fragment RykoMedia on Media {
               id title { english romaji userPreferred } coverImage { extraLarge large } bannerImage averageScore
-            }
-        """.trimIndent()
+            }        """.trimIndent()
         val variables = buildJsonObject {
             put("type", JsonPrimitive(kind.api))
             put("season", JsonPrimitive(season))
