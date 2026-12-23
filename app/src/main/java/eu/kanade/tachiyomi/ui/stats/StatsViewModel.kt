@@ -45,6 +45,10 @@ class StatsViewModel(
         field = MutableStateFlow<StatsScreenState>(StatsScreenState.Loading)
 
     init {
+        refresh()
+    }
+
+    fun refresh() {
         viewModelScope.launch(Dispatchers.IO) {
             historyRepository.finalizeInterruptedReadingSessions()
             val sessions = historyRepository.getReadingSessions().filter { it.durationMs > 0L }
