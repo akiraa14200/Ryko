@@ -78,6 +78,25 @@ class StatsInsightsScreen(
                 InsightBucket(label, matching.size, matching.sumOf { it.durationMs }, colors[index], matching)
             }.filter { it.count > 0 }
         }
+        val sourceBuckets = remember(titles) {
+            val palette = listOf(
+                Color(0xFF54C9B5), Color(0xFF5D9CEC), Color(0xFF9B83E8),
+                Color(0xFFE6B45C), Color(0xFFE47F87), Color(0xFF58B8D8),
+                Color(0xFFB18ACB),
+            )
+            titles.groupBy { it.sourceName.ifBlank { "Unknown source" } }
+                .entries.sortedByDescending { entry -> entry.value.sumOf { it.durationMs } }
+                .mapIndexed { index, entry ->
+                    val matching = entry.value.distinctBy { it.mangaId }
+                    InsightBucket(
+                        entry.key,
+                        matching.size,
+                        matching.sumOf { it.durationMs },
+                        palette[index % palette.size],
+                        matching,
+                    )
+                }
+        }
         val genreBuckets = remember(titles) {
             val palette = listOf(
                 Color(0xFF54C9B5), Color(0xFF5D9CEC), Color(0xFF9B83E8),
@@ -97,7 +116,7 @@ class StatsInsightsScreen(
                 )
             }
         }
-        val buckets = if (view == "Status") statusBuckets else genreBuckets
+        val buckets = when (view) {\n            "Status" -> statusBuckets\n            "Genres" -> genreBuckets\n            else -> sourceBuckets\n        }
         val visibleBuckets = buckets.filter { selectedBucket == null || it.label == selectedBucket }
         Scaffold(
             topBar = { scrollBehavior ->
@@ -112,13 +131,13 @@ class StatsInsightsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Library breakdown", style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        "Based on titles with saved reading history. A title can appear in more than one genre.",
+                        "Based on titles with saved reading history. Genre and source groups use saved title metadata.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Status", "Genres").forEach { option ->
+                    listOf("Status", "Genres", "Sources").forEach { option ->
                         FilterChip(
                             selected = view == option,
                             onClick = { view = option; selectedBucket = null },
