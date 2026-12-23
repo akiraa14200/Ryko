@@ -31,7 +31,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -262,6 +261,7 @@ private fun AniListHomeScreen() {
     var error by remember { mutableStateOf<String?>(null) }
     var mangaReleases by remember { mutableStateOf<List<MangaAiringEntry>>(emptyList()) }
     var mangaReleaseLoading by remember { mutableStateOf(false) }
+    var mangaReleaseError by remember { mutableStateOf<String?>(null) }
     val connected = remember(context) { context.appGraph.trackerManager.aniList.isLoggedIn }
 
     LaunchedEffect(kind) {
@@ -279,10 +279,18 @@ private fun AniListHomeScreen() {
     LaunchedEffect(kind, feed.trending) {
         if (kind == MediaKind.Manga && feed.trending.isNotEmpty()) {
             mangaReleaseLoading = true
-            mangaReleases = runCatching { MangaAiringRepository(context).load(feed.trending) }.getOrDefault(emptyList())
-            mangaReleaseLoading = false
+            mangaReleaseError = null
+            try {
+                mangaReleases = MangaAiringRepository(context).load(feed.trending)
+            } catch (e: Exception) {
+                mangaReleases = emptyList()
+                mangaReleaseError = e.message ?: "Unable to check MangaDex releases."
+            } finally {
+                mangaReleaseLoading = false
+            }
         } else if (kind == MediaKind.Anime) {
             mangaReleases = emptyList()
+            mangaReleaseError = null
             mangaReleaseLoading = false
         }
     }
@@ -318,15 +326,15 @@ private fun AniListHomeScreen() {
         } else {
             CurvedCarousel(feed.trending.take(6)) { navigator.push(AniListDetailsScreen(it.id, kind.api)) }
             MediaSection("Trending now", feed.trending) { navigator.push(AniListDetailsScreen(it.id, kind.api)) }
-            if (kind == MediaKind.Manga) MangaAiringTodaySection(mangaReleases, mangaReleaseLoading)
+            if (kind == MediaKind.Manga) MangaAiringTodaySection(mangaReleases, loading || mangaReleaseLoading, mangaReleaseError)
             if (kind == MediaKind.Anime) AiringTodaySection(feed.airing) { navigator.push(AniListDetailsScreen(it.media.id, kind.api)) }
-            MediaSection(if (kind == MediaKind.Anime) "Continue Watching" else "Continue Reading", feed.continuing, showProgress = true) {
+            MediaSection(if (kind == MediaKind.Anime) "Continue Watching" else "Continue Reading", feed.continuing, showProgress = true, loading = loading) {
                 navigator.push(AniListDetailsScreen(it.id, kind.api))
             }
-            MediaSection("Popular This Season", feed.season) { navigator.push(AniListDetailsScreen(it.id, kind.api)) }
-            MediaSection("Top Rated", feed.topRated) { navigator.push(AniListDetailsScreen(it.id, kind.api)) }
-            MediaSection("Upcoming", feed.upcoming) { navigator.push(AniListDetailsScreen(it.id, kind.api)) }
-            MediaSection("Hidden Gems", feed.hiddenGems) { navigator.push(AniListDetailsScreen(it.id, kind.api)) }
+            MediaSection(if (kind == MediaKind.Anime) "Popular This Season" else "Popular Manga", feed.season, loading = loading) { navigator.push(AniListDetailsScreen(it.id, kind.api)) }
+            MediaSection("Top Rated", feed.topRated, loading = loading) { navigator.push(AniListDetailsScreen(it.id, kind.api)) }
+            MediaSection("Upcoming", feed.upcoming, loading = loading) { navigator.push(AniListDetailsScreen(it.id, kind.api)) }
+            MediaSection("Hidden Gems", feed.hiddenGems, loading = loading) { navigator.push(AniListDetailsScreen(it.id, kind.api)) }
         }
         if (error != null) {
             Text(error.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
@@ -466,10 +474,43 @@ private fun SectionHeading(title: String) {
 }
 
 @Composable
-private fun MediaSection(title: String, items: List<MediaCard>, showProgress: Boolean = false, onClick: (MediaCard) -> Unit) {
+private fun HomeSectionSkeletonRow() {
+    var pulse by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            pulse = !pulse
+            delay(850)
+        }
+    }
+    val alpha by animateFloatAsState(
+        targetValue = if (pulse) 0.58f else 0.24f,
+        animationSpec = tween(850),
+        label = "sectionSkeletonAlpha",
+    )
+    val placeholder = Color.White.copy(alpha = alpha)
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 13.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Spacer(Modifier.width(8.dp))
+        repeat(5) {
+            Column(Modifier.width(112.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Box(Modifier.fillMaxWidth().height(164.dp).clip(RoundedCornerShape(13.dp)).background(placeholder))
+                Box(Modifier.width(94.dp).height(10.dp).clip(RoundedCornerShape(5.dp)).background(placeholder))
+                Box(Modifier.width(58.dp).height(8.dp).clip(RoundedCornerShape(5.dp)).background(placeholder))
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+    }
+}
+
+@Composable
+private fun MediaSection(title: String, items: List<MediaCard>, showProgress: Boolean = false, loading: Boolean = false, onClick: (MediaCard) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 25.dp)) {
         SectionHeading(title)
-        if (items.isEmpty()) {
+        if (items.isEmpty() && loading) {
+            HomeSectionSkeletonRow()
+        } else if (items.isEmpty()) {
             Text("Nothing to show right now", Modifier.padding(start = 20.dp, top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         } else {
             Row(
@@ -502,7 +543,7 @@ private fun MediaSection(title: String, items: List<MediaCard>, showProgress: Bo
 
 
 @Composable
-private fun MangaAiringTodaySection(items: List<MangaAiringEntry>, loading: Boolean) {
+private fun MangaAiringTodaySection(items: List<MangaAiringEntry>, loading: Boolean, error: String?) {
     Column(Modifier.fillMaxWidth().padding(top = 28.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(4.dp).height(24.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.primary))
@@ -517,13 +558,30 @@ private fun MangaAiringTodaySection(items: List<MangaAiringEntry>, loading: Bool
             fontSize = 10.sp,
         )
         if (loading && items.isEmpty()) {
-            Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                Text("Checking recent chapter releases…", Modifier.padding(start = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 13.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Spacer(Modifier.width(8.dp))
+                repeat(4) {
+                    Column(Modifier.width(142.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Box(Modifier.fillMaxWidth().height(164.dp).clip(RoundedCornerShape(13.dp)).background(Color.White.copy(alpha = 0.12f)))
+                        Box(Modifier.width(100.dp).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = 0.12f)))
+                        Box(Modifier.width(70.dp).height(8.dp).clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = 0.12f)))
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
             }
+        } else if (items.isEmpty() && error != null) {
+            Text(
+                "MangaDex couldn't be reached: $error",
+                Modifier.padding(start = 20.dp, top = 14.dp, end = 20.dp),
+                color = MaterialTheme.colorScheme.error,
+                fontSize = 12.sp,
+            )
         } else if (items.isEmpty()) {
             Text(
-                "No matching MangaDex releases found for the current popular titles.",
+                "No recent chapters found for the popular titles checked. Try again later.",
                 Modifier.padding(start = 20.dp, top = 14.dp, end = 20.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 12.sp,
