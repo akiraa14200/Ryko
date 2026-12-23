@@ -64,7 +64,7 @@ data object DashboardTab : Tab {
         get() = TabOptions(
             index = 0u,
             title = "Dashboard",
-            icon = androidx.compose.ui.graphics.vector.rememberVectorPainter(MaterialSymbols.Rounded.Dashboard),
+            icon = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Rounded.Analytics),
         )
 
     @Composable
