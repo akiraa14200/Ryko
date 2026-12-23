@@ -150,7 +150,7 @@ internal class MangaDexReleaseApi(private val context: Context) {
         runCatching { this?.jsonObject }.getOrNull()
 
     private fun JsonElement?.asArray(): JsonArray =
-        runCatching { this?.jsonArray }.getOrDefault(JsonArray(emptyList()))
+        this?.let { element -> runCatching { element.jsonArray }.getOrNull() } ?: JsonArray(emptyList())
 
     private fun JsonElement?.stringOrNull(): String? =
         runCatching { this?.jsonPrimitive?.contentOrNull }.getOrNull()
