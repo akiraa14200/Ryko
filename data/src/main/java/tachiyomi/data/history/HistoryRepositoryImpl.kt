@@ -45,7 +45,7 @@ class HistoryRepositoryImpl(
     }
 
     override suspend fun getReadingSessions(): List<ReadingSession> {
-        return database.reading_sessionQueries.getReadingSessions { id, mangaId, chapterId, startedAt, endedAt, durationMs, _ ->
+        return database.reading_sessionQueries.getReadingSessions { id, mangaId, chapterId, startedAt, endedAt, durationMs, _, visitId ->
             ReadingSession(
                 id = id,
                 mangaId = mangaId,
@@ -53,6 +53,7 @@ class HistoryRepositoryImpl(
                 startedAt = kotlin.time.Instant.fromEpochMilliseconds(startedAt),
                 endedAt = kotlin.time.Instant.fromEpochMilliseconds(endedAt),
                 durationMs = durationMs,
+                visitId = visitId,
             )
         }.awaitAsList()
     }
@@ -75,6 +76,7 @@ class HistoryRepositoryImpl(
         startedAt: Long,
         endedAt: Long,
         durationMs: Long,
+        visitId: Long,
     ) {
         if (durationMs <= 0L) return
         database.reading_sessionQueries.insertReadingSession(
@@ -83,14 +85,16 @@ class HistoryRepositoryImpl(
             startedAt = startedAt,
             endedAt = endedAt,
             durationMs = durationMs,
+            visitId = visitId,
         )
     }
 
-    override suspend fun startReadingSession(mangaId: Long, chapterId: Long, startedAt: Long) {
+    override suspend fun startReadingSession(mangaId: Long, chapterId: Long, startedAt: Long, visitId: Long) {
         database.reading_sessionQueries.startReadingSession(
             mangaId = mangaId,
             chapterId = chapterId,
             startedAt = startedAt,
+            visitId = visitId,
         )
     }
 
@@ -100,6 +104,7 @@ class HistoryRepositoryImpl(
         startedAt: Long,
         endedAt: Long,
         durationMs: Long,
+        visitId: Long,
     ) {
         database.reading_sessionQueries.checkpointReadingSession(
             mangaId = mangaId,
@@ -107,6 +112,7 @@ class HistoryRepositoryImpl(
             startedAt = startedAt,
             endedAt = endedAt,
             durationMs = durationMs,
+            visitId = visitId,
         )
     }
 
@@ -116,6 +122,7 @@ class HistoryRepositoryImpl(
         startedAt: Long,
         endedAt: Long,
         durationMs: Long,
+        visitId: Long,
     ) {
         database.reading_sessionQueries.finishReadingSession(
             mangaId = mangaId,
@@ -123,6 +130,7 @@ class HistoryRepositoryImpl(
             startedAt = startedAt,
             endedAt = endedAt,
             durationMs = durationMs,
+            visitId = visitId,
         )
     }
 
