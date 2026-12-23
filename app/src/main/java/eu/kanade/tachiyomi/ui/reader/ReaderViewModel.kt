@@ -203,6 +203,7 @@ class ReaderViewModel(
      */
     private var chapterReadStartElapsedRealtime: Long? = null
     private var chapterReadSessionChapterId: Long? = null
+    private var chapterReadSessionPersisted = false
     private var readerIsForeground = false
     private var chapterTransitionInProgress = true
     private var timerStartJob: Job? = null
@@ -212,6 +213,7 @@ class ReaderViewModel(
         val startedAt: Instant?,
         val endedAt: Instant,
         val durationMs: Long,
+        val persisted: Boolean,
     )
 
     // History writes can be triggered by both chapter changes and activity lifecycle callbacks.
@@ -368,6 +370,7 @@ class ReaderViewModel(
     private suspend fun init() {
         withContext(Dispatchers.IO) {
             try {
+                historyRepository.finalizeInterruptedReadingSessions()
                 val manga = getManga.await(mangaId) ?: error("Requested manga of id $mangaId not found")
                 val source = sourceManager.getOrStub(manga.source)
                 incognitoMode = getIncognitoState.await(manga.source)
@@ -794,7 +797,25 @@ class ReaderViewModel(
             }
             if (pageState != Page.State.Ready) return@launch
 
-            synchronized(this@ReaderViewModel) {
+            val startedAt = Clock.System.now()
+            var persisted = false
+            if (!incognitoMode) {
+                try {
+                    withContext(Dispatchers.IO) {
+                        historyRepository.startReadingSession(
+                            mangaId = mangaId,
+                            chapterId = chapter.chapter.id,
+                            startedAt = startedAt.toEpochMilliseconds(),
+                        )
+                    }
+                    persisted = true
+                } catch (e: Exception) {
+                    logcat(LogPriority.ERROR, e)
+                }
+            }
+
+            val elapsedRealtime = SystemClock.elapsedRealtime()
+            val shouldStart = synchronized(this@ReaderViewModel) {
                 if (
                     readerIsForeground &&
                     !chapterTransitionInProgress &&
@@ -802,8 +823,58 @@ class ReaderViewModel(
                     getCurrentChapter()?.chapter?.id == chapter.chapter.id
                 ) {
                     chapterReadSessionChapterId = chapter.chapter.id
-                    chapterReadStartTime = Clock.System.now()
-                    chapterReadStartElapsedRealtime = SystemClock.elapsedRealtime()
+                    chapterReadSessionPersisted = persisted
+                    chapterReadStartTime = startedAt
+                    chapterReadStartElapsedRealtime = elapsedRealtime
+                    true
+                } else {
+                    false
+                }
+            }
+
+            if (!shouldStart) {
+                if (persisted) {
+                    historyRepository.finishReadingSession(
+                        mangaId = mangaId,
+                        chapterId = chapter.chapter.id,
+                        startedAt = startedAt.toEpochMilliseconds(),
+                        endedAt = startedAt.toEpochMilliseconds(),
+                        durationMs = 0L,
+                    )
+                }
+                return@launch
+            }
+
+            while (true) {
+                delay(15_000)
+                val checkpoint = synchronized(this@ReaderViewModel) {
+                    val startElapsed = chapterReadStartElapsedRealtime
+                    val startTime = chapterReadStartTime
+                    val activeChapterId = chapterReadSessionChapterId
+                    if (
+                        !readerIsForeground ||
+                        startElapsed == null ||
+                        startTime == null ||
+                        activeChapterId != chapter.chapter.id
+                    ) {
+                        null
+                    } else {
+                        Triple(startTime, (SystemClock.elapsedRealtime() - startElapsed).coerceAtLeast(0L), activeChapterId)
+                    }
+                } ?: break
+
+                if (persisted && !incognitoMode) {
+                    try {
+                        historyRepository.checkpointReadingSession(
+                            mangaId = mangaId,
+                            chapterId = checkpoint.third,
+                            startedAt = checkpoint.first.toEpochMilliseconds(),
+                            endedAt = Clock.System.now().toEpochMilliseconds(),
+                            durationMs = checkpoint.second,
+                        )
+                    } catch (e: Exception) {
+                        logcat(LogPriority.ERROR, e)
+                    }
                 }
             }
         }
@@ -824,6 +895,8 @@ class ReaderViewModel(
         chapterReadStartTime = null
         chapterReadStartElapsedRealtime = null
         chapterReadSessionChapterId = null
+        val persisted = chapterReadSessionPersisted
+        chapterReadSessionPersisted = false
 
         val durationMs = startedElapsedRealtime
             ?.let { (endedElapsedRealtime - it).coerceAtLeast(0L) }
@@ -834,6 +907,7 @@ class ReaderViewModel(
             startedAt = startedAt,
             endedAt = endedAt,
             durationMs = durationMs,
+            persisted = persisted,
         )
     }
 
@@ -867,18 +941,26 @@ class ReaderViewModel(
 
             upsertHistory.await(HistoryUpdate(session.chapterId, session.endedAt, session.durationMs))
 
-            if (session.startedAt != null && session.durationMs > 0L) {
+            if (session.startedAt != null) {
                 try {
-                    historyRepository.insertReadingSession(
-                        mangaId = mangaId,
-                        chapterId = session.chapterId,
-                        startedAt = session.startedAt.toEpochMilliseconds(),
-                        endedAt = session.endedAt.toEpochMilliseconds(),
-                        durationMs = session.durationMs,
-                        // Current page is a position, not a count of pages actually read.
-                        // Keep unknown until page deltas are tracked.
-                        pageCount = 0,
-                    )
+                    if (session.persisted) {
+                        historyRepository.finishReadingSession(
+                            mangaId = mangaId,
+                            chapterId = session.chapterId,
+                            startedAt = session.startedAt.toEpochMilliseconds(),
+                            endedAt = session.endedAt.toEpochMilliseconds(),
+                            durationMs = session.durationMs,
+                        )
+                    } else if (session.durationMs > 0L) {
+                        historyRepository.insertReadingSession(
+                            mangaId = mangaId,
+                            chapterId = session.chapterId,
+                            startedAt = session.startedAt.toEpochMilliseconds(),
+                            endedAt = session.endedAt.toEpochMilliseconds(),
+                            durationMs = session.durationMs,
+                            pageCount = 0,
+                        )
+                    }
                 } catch (e: Exception) {
                     logcat(LogPriority.ERROR, e)
                 }
